@@ -2,6 +2,18 @@
 
 Bu projedeki tüm önemli değişiklikler bu belgede kayıt altına alınır. Format [Keep a Changelog](https://keepachangelog.com/tr/1.0.0/) standardına uygundur.
 
+## [0.4.1](https://github.com/AtaCanYmc/izmir-open-data-py/compare/v0.4.0...v0.4.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* **ci:** call publish.yml from release-please for PyPI trusted publishing ([3adc102](https://github.com/AtaCanYmc/izmir-open-data-py/commit/3adc1025bb841b6c251a1fdec32b0f82e9d65847))
+
+
+### Documentation
+
+* replace Mermaid architecture diagrams with branded SVG diagrams ([29a55ef](https://github.com/AtaCanYmc/izmir-open-data-py/commit/29a55ef37c239161ca339879b3e00cf71af6f982))
+
 ## [0.4.0](https://github.com/AtaCanYmc/izmir-open-data-py/compare/v0.3.1...v0.4.0) (2026-12-20)
 
 
