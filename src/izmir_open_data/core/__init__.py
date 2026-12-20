@@ -2,6 +2,7 @@
 
 from izmir_open_data.core.cache import CacheProvider, MemoryCache
 from izmir_open_data.core.client import IzmirClient
+from izmir_open_data.core.csv_utils import coerce_csv_cell, parse_csv_records
 from izmir_open_data.core.dataframes import normalize_records, to_dataframe, to_polars
 from izmir_open_data.core.dates import format_date, normalize_date
 from izmir_open_data.core.exceptions import (
@@ -38,12 +39,14 @@ __all__ = [
     "RetryConfig",
     "TimeoutError",
     "ValidationError",
+    "coerce_csv_cell",
     "execute_with_retry",
     "extract_coordinates",
     "format_date",
     "normalize_coordinate",
     "normalize_date",
     "normalize_records",
+    "parse_csv_records",
     "parse_retry_after",
     "read_parquet",
     "stream",

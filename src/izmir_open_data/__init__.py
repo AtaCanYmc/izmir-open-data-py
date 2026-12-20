@@ -4,6 +4,7 @@ __version__ = "0.3.1"  # x-release-please-version
 
 from .core.cache import CacheProvider, MemoryCache
 from .core.client import IzmirClient
+from .core.csv_utils import coerce_csv_cell, parse_csv_records
 from .core.dataframes import normalize_records, to_dataframe, to_polars
 from .core.dates import format_date, normalize_date
 from .core.exceptions import (
@@ -43,6 +44,8 @@ __all__ = [
     "RetryConfig",
     "execute_with_retry",
     "parse_retry_after",
+    "parse_csv_records",
+    "coerce_csv_cell",
     "format_date",
     "normalize_date",
     "normalize_coordinate",
