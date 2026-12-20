@@ -6,7 +6,7 @@ Bilinmesi gerekenler:
 
 - Kurulum: `pip install izmir-open-data-py`. Pandas, Polars ve Parquet için `pip install "izmir-open-data-py[data]"`. Yalnızca terminal aracı: `brew install AtaCanYmc/tap/izmir-data`.
 - Bütün servis metotları `async` çalışır ve `IzmirClient` üzerindeki modüllerden çağrılır: `await client.eshot.get_hatlar()`.
-- Metotların çoğu ham JSON (`dict` veya `list[dict]`) döndürür. `metro` ile `kamu`, `kutuphane`, `muhtarliklar`, `plaj` ve `sosyal` modüllerindeki CBS metotları Pydantic nesneleri döndürür.
+- Metotların çoğu ham JSON (`dict` veya `list[dict]`) döndürür. `metro`, `otopark.get_list()`, `iztek`, `pazarlar` hal fiyat metotları, `tramvay.get_sefer_list()`, `eshot.scrap_eshot_sirali_durak_listesi()` ile `kamu`, `kutuphane`, `muhtarliklar`, `pazarlar`, `plaj`, `saglik`, `sosyal`, `spor` ve `taksi` modüllerindeki CBS metotları Pydantic nesneleri döndürür.
 - MCP sunucusu: `uvx --from izmir-open-data-py izmir-mcp`.
 
 ```python

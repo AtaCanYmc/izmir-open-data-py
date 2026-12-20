@@ -1,7 +1,8 @@
 import re
 from datetime import date, datetime
+from typing import Any
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from izmir_open_data.core.dates import normalize_date
 from izmir_open_data.core.types import DefaultOnemliYer, OnemliYerWrapper
@@ -36,22 +37,38 @@ class PazarYerleri(DefaultOnemliYer):
 
 
 class HalFiyat(BaseModel):
-    OrtalamaUcret: float
+    model_config = ConfigDict(populate_by_name=True)
+
+    OrtalamaUcret: float | None = None
     MalAdi: str
     Birim: str
     AsgariUcret: float
     AzamiUcret: float
-    MalId: int
-    tarih: str | None
-    HalTuru: int
-    MalTipId: int
-    MalTipAdi: str
-    Gorsel: str
+    MalId: int | None = None
+    tarih: str | None = None
+    HalTuru: int | str | None = None
+    MalTipId: int | None = None
+    MalTipAdi: str | None = None
+    Gorsel: str | None = None
+
+    @field_validator("OrtalamaUcret", "MalId", "MalTipId", mode="before")
+    @classmethod
+    def _empty_str_to_none(cls, v: Any) -> Any:
+        if isinstance(v, str) and not v.strip():
+            return None
+        return v
 
 
 class HalFiyatResponse(BaseModel):
-    BultenTarihi: str
-    HalFiyatListesi: list[HalFiyat]
+    model_config = ConfigDict(populate_by_name=True)
+
+    BultenTarihi: str | None = None
+    HalFiyatListesi: list[HalFiyat] = Field(default_factory=list)
+
+    @field_validator("HalFiyatListesi", mode="before")
+    @classmethod
+    def _set_empty_list_if_none(cls, v: Any) -> Any:
+        return [] if v is None else v
 
 
 class PazarlarEndpoint(BaseEndpoint):

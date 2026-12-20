@@ -33,7 +33,7 @@ Bu sayfadaki diğer örnekler, yer kazanmak için bir `async` fonksiyonun içind
 
 Metotların çoğu servisin JSON yanıtını olduğu gibi, yani `dict` veya `list[dict]` olarak döndürür. Alan adları belediyenin kullandığı adlardır (`Adi`, `ILCE`, `HAT_NO`). Metot imzasındaki Pydantic modeli bu durumda alanları gösteren bir referanstır.
 
-`client.metro` doğrulanmış Pydantic nesneleri döndürür; alanlara nokta ile erişilir (`istasyon.Adi`). `kamu`, `kutuphane`, `muhtarliklar`, `plaj` ve `sosyal` modüllerindeki CBS metotları da kayıtları `kayitlar` altında toplayan bir Pydantic nesnesi döndürür:
+`client.metro`, `client.otopark.get_list()`, `client.iztek`, `client.pazarlar` hal fiyat metotları, `client.tramvay.get_sefer_list()` ve `client.eshot.scrap_eshot_sirali_durak_listesi()` doğrulanmış Pydantic nesneleri döndürür; alanlara nokta ile erişilir (`istasyon.Adi`). `kamu`, `kutuphane`, `muhtarliklar`, `pazarlar` (`get_list`), `plaj`, `saglik`, `sosyal`, `spor` ve `taksi` modüllerindeki CBS metotları da kayıtları `kayitlar` altında toplayan bir Pydantic nesnesi döndürür:
 
 ```python
 plajlar = await client.plaj.get_plajlar_list()

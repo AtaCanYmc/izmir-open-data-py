@@ -1,6 +1,6 @@
 from typing import Any, Generic, TypeVar
 
-from pydantic import AliasChoices, BaseModel, Field, field_validator
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator
 
 T = TypeVar("T")
 
@@ -8,7 +8,9 @@ T = TypeVar("T")
 class DefaultOnemliYer(BaseModel):
     """CBS önemli yer kaydı. Canlı servisin büyük harfli anahtarlarını da (`ADI`, `ILCE`) kabul eder."""
 
-    id: int | None = Field(None, alias="Id")
+    model_config = ConfigDict(populate_by_name=True)
+
+    id: int | None = Field(None, alias="Id", validation_alias=AliasChoices("Id", "ID"))
     adi: str | None = Field(
         None, alias="Adi", validation_alias=AliasChoices("Adi", "ADI")
     )
@@ -25,7 +27,7 @@ class DefaultOnemliYer(BaseModel):
         None, alias="IlceId", validation_alias=AliasChoices("IlceId", "ILCEID")
     )
     ilce_adi: str | None = Field(
-        None, alias="IlceAdi", validation_alias=AliasChoices("IlceAdi", "ILCE")
+        None, alias="IlceAdi", validation_alias=AliasChoices("IlceAdi", "ILCE", "Ilce")
     )
     mahalle_id: int | None = Field(
         None, alias="MahalleId", validation_alias=AliasChoices("MahalleId", "MAHALLEID")
@@ -39,22 +41,44 @@ class DefaultOnemliYer(BaseModel):
     yol: str | None = Field(
         None, alias="Yol", validation_alias=AliasChoices("Yol", "YOL")
     )
-    telefon: str | None = Field(None, alias="Telefon")
-    eposta: str | None = Field(None, alias="Eposta")
-    web_adresi: str | None = Field(None, alias="WebAdresi")
-    resim_url: str | None = Field(None, alias="ResimUrl")
-    yol_tarifi_kisa: str | None = Field(None, alias="YolTarifiKisa")
+    telefon: str | None = Field(
+        None, alias="Telefon", validation_alias=AliasChoices("Telefon", "TELEFON")
+    )
+    eposta: str | None = Field(
+        None, alias="Eposta", validation_alias=AliasChoices("Eposta", "EPOSTA")
+    )
+    web_adresi: str | None = Field(
+        None, alias="WebAdresi", validation_alias=AliasChoices("WebAdresi", "WEBADRESI")
+    )
+    resim_url: str | None = Field(
+        None, alias="ResimUrl", validation_alias=AliasChoices("ResimUrl", "RESIMURL")
+    )
+    yol_tarifi_kisa: str | None = Field(
+        None,
+        alias="YolTarifiKisa",
+        validation_alias=AliasChoices("YolTarifiKisa", "YOLTARIFIKISA"),
+    )
+
+    @field_validator("id", "ilce_id", "mahalle_id", "boylam", "enlem", mode="before")
+    @classmethod
+    def _empty_str_to_none(cls, v: Any) -> Any:
+        if isinstance(v, str) and not v.strip():
+            return None
+        return v
 
 
 class OnemliYerWrapper(BaseModel, Generic[T]):
-    kayit_sayisi: int = Field(alias="kayit_sayisi")
-    sayfa_numarasi: int = Field(alias="sayfa_numarasi")
+    model_config = ConfigDict(populate_by_name=True)
+
+    kayit_sayisi: int = Field(default=0, alias="kayit_sayisi")
+    sayfa_numarasi: int = Field(default=0, alias="sayfa_numarasi")
     sayfa_basina_kayit_sayisi: int = Field(
+        default=0,
         validation_alias=AliasChoices(
             "sayfa_basina_kayit_sayisi", "sayfadaki_kayitsayisi"
-        )
+        ),
     )
-    toplam_sayfa_sayisi: int = Field(alias="toplam_sayfa_sayisi")
+    toplam_sayfa_sayisi: int = Field(default=0, alias="toplam_sayfa_sayisi")
     kayitlar: list[T] = Field(
         default_factory=list, validation_alias=AliasChoices("kayitlar", "onemliyer")
     )
