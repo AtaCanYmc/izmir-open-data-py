@@ -19,7 +19,14 @@ class MockIzmirClient(IzmirClient):
         self.simulate_error = simulate_error
         self.recorded_calls: list[dict[str, Any]] = []
 
-    async def get(self, path: str, response_model: Any = None) -> Any:
+    async def get(
+        self,
+        path: str,
+        response_model: Any = None,
+        *,
+        timeout: float | None = None,
+        use_cache: bool = True,
+    ) -> Any:
         self.recorded_calls.append({"type": "get", "path": path})
         if self.simulate_error:
             raise self.simulate_error
@@ -47,6 +54,9 @@ class MockIzmirClient(IzmirClient):
         action: str,
         params: dict[str, Any] | None = None,
         response_model: Any = None,
+        *,
+        timeout: float | None = None,
+        use_cache: bool = True,
     ) -> Any:
         self.recorded_calls.append({"type": "ckan", "action": action, "params": params})
         if self.simulate_error:
@@ -73,7 +83,14 @@ class MockIzmirClient(IzmirClient):
             return TypeAdapter(response_model).validate_python(data)
         return data
 
-    async def get_ckan_dump(self, resource_id: str, response_model: Any = None) -> Any:
+    async def get_ckan_dump(
+        self,
+        resource_id: str,
+        response_model: Any = None,
+        *,
+        timeout: float | None = None,
+        use_cache: bool = True,
+    ) -> Any:
         self.recorded_calls.append({"type": "dump", "resource_id": resource_id})
         if self.simulate_error:
             raise self.simulate_error
@@ -89,7 +106,14 @@ class MockIzmirClient(IzmirClient):
             return TypeAdapter(response_model).validate_python(data)
         return data
 
-    async def get_csv(self, url: str, delimiter: str = ";") -> list[dict[str, Any]]:
+    async def get_csv(
+        self,
+        url: str,
+        delimiter: str = ";",
+        *,
+        timeout: float | None = None,
+        use_cache: bool = True,
+    ) -> list[dict[str, Any]]:
         self.recorded_calls.append({"type": "csv", "url": url})
         if self.simulate_error:
             raise self.simulate_error

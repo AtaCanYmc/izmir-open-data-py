@@ -1,8 +1,22 @@
 import asyncio
+import email.utils
+import math
 import random
+import re
+import time
 from collections.abc import Callable, Coroutine
 from dataclasses import dataclass, field
+from datetime import UTC
 from typing import Any
+
+import httpx
+
+from izmir_open_data.core.exceptions import (
+    APIError,
+    NetworkError,
+    TimeoutError,
+    ValidationError,
+)
 
 
 @dataclass
@@ -14,9 +28,44 @@ class RetryConfig:
         default_factory=lambda: [408, 429, 500, 502, 503, 504]
     )
     jitter: bool = True
+    max_retry_after_ms: int = 60_000
 
 
 DEFAULT_RETRY_CONFIG = RetryConfig()
+
+
+def parse_retry_after(
+    header_value: str | None, now_ms: float | None = None
+) -> int | None:
+    """Parse HTTP Retry-After header (delta-seconds or HTTP-date) into milliseconds."""
+    if not isinstance(header_value, str):
+        return None
+
+    trimmed = header_value.strip()
+    if not trimmed:
+        return None
+
+    # 1. Delta-seconds (non-negative integers only)
+    if re.fullmatch(r"\d+", trimmed):
+        return int(trimmed) * 1000
+
+    # 2. HTTP-date (RFC 7231 / IMF-fixdate)
+    if not re.search(r"[a-zA-Z]", trimmed):
+        return None
+
+    try:
+        dt = email.utils.parsedate_to_datetime(trimmed)
+    except (TypeError, ValueError):
+        return None
+
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=UTC)
+
+    current_ms = time.time() * 1000.0 if now_ms is None else float(now_ms)
+    delta_ms = dt.timestamp() * 1000.0 - current_ms
+    return max(0, int(round(delta_ms)))
 
 
 def calculate_backoff(attempt: int, config: RetryConfig) -> int:
@@ -34,6 +83,18 @@ def calculate_backoff(attempt: int, config: RetryConfig) -> int:
 def is_retryable_error(error: Any, retry_status_codes: list[int]) -> bool:
     if not error:
         return False
+
+    if isinstance(error, ValidationError):
+        return False
+
+    if isinstance(error, APIError):
+        return error.status_code in retry_status_codes
+
+    if isinstance(
+        error,
+        (TimeoutError, NetworkError, httpx.TimeoutException, httpx.NetworkError),
+    ):
+        return True
 
     status = getattr(error, "status_code", getattr(error, "status", None))
     if status is not None and status in retry_status_codes:
@@ -74,6 +135,14 @@ async def execute_with_retry(
     if max_retries <= 0:
         return await operation()
 
+    max_retry_after_ms = (
+        config.max_retry_after_ms
+        if isinstance(config.max_retry_after_ms, (int, float))
+        and math.isfinite(config.max_retry_after_ms)
+        and config.max_retry_after_ms >= 0
+        else DEFAULT_RETRY_CONFIG.max_retry_after_ms
+    )
+
     last_error: Exception | None = None
     for attempt in range(1, max_retries + 2):
         try:
@@ -85,7 +154,17 @@ async def execute_with_retry(
             ):
                 raise error
 
-            delay_ms = calculate_backoff(attempt, config)
+            if (
+                isinstance(error, APIError)
+                and error.retry_after_ms is not None
+                and math.isfinite(error.retry_after_ms)
+            ):
+                delay_ms = min(
+                    max(0, int(error.retry_after_ms)), int(max_retry_after_ms)
+                )
+            else:
+                delay_ms = calculate_backoff(attempt, config)
+
             if delay_ms > 0:
                 await asyncio.sleep(delay_ms / 1000.0)
 
