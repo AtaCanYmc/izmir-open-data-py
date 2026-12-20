@@ -1,9 +1,13 @@
-from typing import Literal
+import json
+import re
+from typing import Any, Literal
 
 import httpx
 from bs4 import BeautifulSoup
 from pydantic import BaseModel
 
+from izmir_open_data.core.csv_utils import parse_csv_records
+from izmir_open_data.core.exceptions import APIError
 from izmir_open_data.core.types import DefaultOnemliYer, OnemliYerWrapper
 from izmir_open_data.endpoints.base import BaseEndpoint
 
@@ -123,7 +127,9 @@ class EshotEndpoint(BaseEndpoint):
         Kaynak: https://openfiles.izmir.bel.tr/211488/docs/eshot-otobus-duraklari.csv
         """
         return await self._client.get_csv(
-            "https://openfiles.izmir.bel.tr/211488/docs/eshot-otobus-duraklari.csv"
+            "https://openfiles.izmir.bel.tr/211488/docs/eshot-otobus-duraklari.csv",
+            delimiter=";",
+            string_columns=["DURAKTAN_GECEN_HATLAR"],
         )
 
     async def get_hat_guzergahlari(self) -> list[EshotHatGuzergah]:
@@ -138,16 +144,35 @@ class EshotEndpoint(BaseEndpoint):
             "https://openfiles.izmir.bel.tr/211488/docs/eshot-otobus-hat-guzergahlari.csv"
         )
 
-    async def get_baglanti_tipleri(self) -> list[EshotBaglantiTipi]:
+    async def get_baglanti_tipleri(self) -> list[Any]:
         """
-        Otobüs hatlarının diğer ulaşım araçları ile bağlantı tiplerini içeren web servisi (CSV).
+        Otobüs hatlarının diğer ulaşım araçları ile bağlantı tiplerini içeren web servisi (CSV/JSON).
         Metro, İzban, Vapur, Havaalanı, Otogar gibi bağlantı tiplerini listeler.
 
         Kaynak: https://acikveri.bizizmir.com/dataset/otobus-hatlarinin-diger-ulasim-araclari-ile-baglanti-tipleri
         """
-        return await self._client.get_csv(
-            "https://acikveri.bizizmir.com/dataset/f0964595-53e0-4b94-bf11-9423f8bb595e/resource/c228da75-adfd-422a-a480-2a4c7ffa7586/download/eshot-otobus-baglanti-tipleri.csv"
-        )
+        url = "https://acikveri.bizizmir.com/dataset/f0964595-53e0-4b94-bf11-9423f8bb595e/resource/c228da75-adfd-422a-a480-2a4c7ffa7586/download/eshot-otobus-baglanti-tipleri.csv"
+        response = await self._client.fetch_raw(url)
+        if not response.is_success:
+            raise APIError(
+                f"API response error: {response.status_code}",
+                response.status_code,
+                url=url,
+            )
+        text = response.text
+        trimmed = text.strip()
+        if trimmed.startswith("{"):
+            parsed = json.loads(trimmed)
+            data_items = parsed.get("Data") if isinstance(parsed, dict) else None
+            if isinstance(data_items, list):
+                return [
+                    {
+                        "BAGLANTI_TIP_ID": int(item["Id"]),
+                        "BAGLANTI_TIPI": str(item["Adi"]),
+                    }
+                    for item in data_items
+                ]
+        return parse_csv_records(text, delimiter=";")
 
     async def get_baglanti_hatlari(self) -> list[EshotBaglantiHat]:
         """
@@ -162,20 +187,13 @@ class EshotEndpoint(BaseEndpoint):
 
     async def get_yakin_durak_list(
         self, enlem: float, boylam: float
-    ) -> OnemliYerWrapper[EshotDurak]:
+    ) -> list[Any] | OnemliYerWrapper[EshotDurak]:
         """
-        Koordinat (enlem, boylam) değerlerine göre en yakın durakları listeler.
-        Kaynak: https://openapi.izmir.bel.tr/api/ibb/cbs/yakinduraklar
+        Koordinat (enlem, boylam) değerlerine göre en yakın ESHOT otobüs duraklarını listeler.
+        Kaynak: https://openapi.izmir.bel.tr/api/ibb/cbs/noktayayakinduraklar
         """
-        import warnings
-
-        warnings.warn(
-            "Bu endpoint (yakinduraklar) API tarafında 404 Not Found dönmektedir ve deprecated kabul edilmektedir.",
-            DeprecationWarning,
-            stacklevel=2,
-        )
         return await self._client.get(
-            f"ibb/cbs/noktayayakinduraklar?x={enlem}&y={boylam}"
+            f"ibb/cbs/noktayayakinduraklar?x={boylam}&y={enlem}&inCoordSys=EPSG:4326&outCoordSys=EPSG:4326"
         )
 
     async def get_duraga_yaklasan_otobus_list(
@@ -213,7 +231,11 @@ class EshotEndpoint(BaseEndpoint):
         return await self._client.get(f"iztek/hatotobuskonumlari/{hat_id}")
 
     async def scrap_eshot_sirali_durak_listesi(
-        self, hat_no: str, yon: Literal[0, 1]
+        self,
+        hat_no: str,
+        yon: Literal[0, 1],
+        *,
+        throw_on_error: bool = False,
     ) -> list[EshotSiraliDurak]:
         """
         ESHOT duraklarının sıralı listesini çeken web servisi.
@@ -224,6 +246,7 @@ class EshotEndpoint(BaseEndpoint):
         Kaynak: https://www.eshot.gov.tr/tr/UlasimSaatleri/{hatNo}/288
         :param hat_no: Hat numarası (ör: '390')
         :param yon: 0: Gidiş, 1: Dönüş
+        :param throw_on_error: True ise hata durumunda boş liste yerine istisna fırlatır
         :returns: Sıralı durak listesi
         """
         url = f"https://www.eshot.gov.tr/tr/UlasimSaatleri/{hat_no}/288"
@@ -251,17 +274,24 @@ class EshotEndpoint(BaseEndpoint):
 
                 result = []
                 for idx, durak in enumerate(stops):
-                    parts = durak.split(" - ")
+                    sep_idx = durak.rfind(" - ")
+                    raw_name = durak if sep_idx == -1 else durak[:sep_idx]
+                    durak_adi = re.sub(r"^\d+\.\s*", "", raw_name).strip() or "-"
+                    durak_id = (
+                        "-" if sep_idx == -1 else (durak[sep_idx + 3 :].strip() or "-")
+                    )
                     result.append(
                         EshotSiraliDurak(
                             hatNo=hat_no,
                             yon=yon,
-                            durakAdi=parts[0] if len(parts) > 0 else "-",
-                            durakId=parts[1] if len(parts) > 1 else "-",
+                            durakAdi=durak_adi,
+                            durakId=durak_id,
                             sira=idx + 1,
                         )
                     )
                 return result
         except Exception as e:
+            if throw_on_error:
+                raise
             print(f"ESHOT durakları çekilirken hata oluştu: {e}")
             return []

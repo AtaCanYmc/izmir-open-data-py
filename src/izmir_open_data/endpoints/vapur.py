@@ -75,9 +75,10 @@ class VapurDetay(BaseModel):
 class VapurEndpoint(BaseEndpoint):
     async def get_hareket_saatleri(
         self, kalkis: str, varis: str, gun_tipi: int, detay: int = 0
-    ) -> Any:
+    ) -> list[VapurHatti]:
         """
         Vapur hareket saatleri bilgisini içeren web servisi.
+        gun_tipi: 1=Pazartesi, 2=Salı, 3=Çarşamba, 4=Perşembe, 5=Cuma, 6=Cumartesi, 7=Pazar.
         Kaynak: https://acikveri.bizizmir.com/dataset/vapur-hareket-saatleri
         """
         return await self._client.get(
@@ -93,9 +94,10 @@ class VapurEndpoint(BaseEndpoint):
 
     async def get_hareket_saatleri_by_hat(
         self, iskele_id: str, gun_id: int
-    ) -> list[VapurHatti]:
+    ) -> GunlukVapurPlani:
         """
         İskele bazlı vapur hareket saatleri bilgisini içeren web servisi.
+        gun_id: 1=Pazartesi, 2=Salı, 3=Çarşamba, 4=Perşembe, 5=Cuma, 6=Cumartesi, 7=Pazar.
         Kaynak: https://acikveri.bizizmir.com/dataset/vapur-hareket-saatleri
         """
         return await self._client.get(

@@ -1,12 +1,12 @@
-import csv
-import io
 import re
 import urllib.parse
+from collections.abc import Iterable
 from typing import Any
 
 import httpx
 
 from izmir_open_data.core.cache import CacheProvider, MemoryCache
+from izmir_open_data.core.csv_utils import parse_csv_records
 from izmir_open_data.core.exceptions import APIError, NetworkError, TimeoutError
 from izmir_open_data.core.retry import (
     RetryConfig,
@@ -359,17 +359,22 @@ class IzmirClient:
         url: str,
         delimiter: str = ";",
         *,
+        parse_numbers: bool = True,
+        string_columns: Iterable[str] | None = None,
         timeout: float | None = None,
         use_cache: bool = True,
     ) -> list[dict[str, Any]]:
-        """Fetch and parse CSV data with prototype/pollution protection."""
+        """Fetch and parse CSV data with RFC-4180, BOM, and prototype-pollution protection."""
         parsed = urllib.parse.urlparse(url)
         if parsed.scheme not in ("http", "https"):
             raise ValueError(
                 "CSV istekleri yalnızca HTTP veya HTTPS şemalarını destekler."
             )
 
-        cache_key = f"CSV:{url}"
+        str_cols_key = (
+            ",".join(sorted(set(string_columns))) if string_columns is not None else ""
+        )
+        cache_key = f"CSV:{url}:{delimiter}:{parse_numbers}:{str_cols_key}"
 
         if self._cache and use_cache:
             cached = await self._cache.get(cache_key)
@@ -390,41 +395,12 @@ class IzmirClient:
                     url=url,
                 )
 
-            text = response.text
-            f = io.StringIO(text.strip())
-            reader = csv.DictReader(f, delimiter=delimiter)
-
-            results = []
-            disallowed_fields = {"__proto__", "constructor", "prototype"}
-
-            if reader.fieldnames:
-                cleaned_fieldnames = [f.strip().strip('"') for f in reader.fieldnames]
-                reader.fieldnames = cleaned_fieldnames
-
-                for row in reader:
-                    cleaned_row = {}
-                    for k, v in row.items():
-                        if k is None or k in disallowed_fields:
-                            continue
-                        val = v.strip().strip('"') if v else ""
-                        if (
-                            val == ""
-                            or ":" in val
-                            or "-" in val
-                            or val.lower() in ("true", "false")
-                        ):
-                            cleaned_row[k] = val
-                        else:
-                            try:
-                                if "." in val:
-                                    cleaned_row[k] = float(val)
-                                else:
-                                    cleaned_row[k] = int(val)
-                            except ValueError:
-                                cleaned_row[k] = val
-                    results.append(cleaned_row)
-
-            return results
+            return parse_csv_records(
+                response.text,
+                delimiter=delimiter,
+                parse_numbers=parse_numbers,
+                string_columns=string_columns,
+            )
 
         result = (
             await execute_with_retry(_fetch, self.retry_config)
