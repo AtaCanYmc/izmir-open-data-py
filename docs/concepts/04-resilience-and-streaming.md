@@ -85,6 +85,7 @@ Streaming (stream_batches / stream / stream_csv_rows):
 import asyncio
 from izmir_open_data import IzmirClient, RetryConfig, stream_csv_rows
 
+
 async def main() -> None:
     retry = RetryConfig(retries=3, base_delay_ms=300, max_delay_ms=3000, jitter=True)
     async with IzmirClient(cache=True, retry=retry, timeout=15.0) as client:
@@ -99,10 +100,13 @@ async def main() -> None:
             print(row.get("HAT_NO"), row.get("HAT_ADI"))
 
         # Stream CKAN Datastore records lazily
-        async for record in client.ckan.query("res-uuid").where("ILCE", "KONAK").stream(
-            batch_size=200, max_records=500
+        async for record in (
+            client.ckan.query("res-uuid")
+            .where("ILCE", "KONAK")
+            .stream(batch_size=200, max_records=500)
         ):
             print(record.get("_id"))
+
 
 asyncio.run(main())
 ```

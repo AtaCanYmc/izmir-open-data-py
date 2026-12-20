@@ -63,7 +63,12 @@ import pyarrow.parquet as pq
 from izmir_open_data import to_geojson, to_geoparquet
 
 records = [
-    {"Id": 1, "Adi": "Alsancak Eczanesi", "LokasyonX": "38,4371", "LokasyonY": "27,1425"},
+    {
+        "Id": 1,
+        "Adi": "Alsancak Eczanesi",
+        "LokasyonX": "38,4371",
+        "LokasyonY": "27,1425",
+    },
     {"Id": 2, "Adi": "Konak Meydanı", "BOYLAM": 27.1287, "ENLEM": 38.4189},
 ]
 

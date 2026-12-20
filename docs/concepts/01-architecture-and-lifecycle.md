@@ -57,6 +57,7 @@ import asyncio
 from izmir_open_data import IzmirClient
 from izmir_open_data.endpoints.bisim import BisimIstasyonResponse
 
+
 async def main() -> None:
     async with IzmirClient() as client:
         # Raw dict/list response (default for backward compatibility)
@@ -66,6 +67,7 @@ async def main() -> None:
             "izulas/bisim/istasyonlar", response_model=BisimIstasyonResponse
         )
         print(len(pharmacies), len(bisim.istasyonlar))
+
 
 asyncio.run(main())
 ```
