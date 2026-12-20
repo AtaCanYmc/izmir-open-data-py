@@ -29,12 +29,7 @@ async def main() -> None:
         # 3. İtfaiye Grupları (CBS)
         print("\n3. İtfaiye İstasyonları ve Grupları Listeleniyor...")
         itfaiye_gruplari = await client.itfaiye.get_gruplar()
-        ilk_iki = (
-            itfaiye_gruplari.get("onemliyer", [])
-            if isinstance(itfaiye_gruplari, dict)
-            else []
-        )[:2]
-        for g in ilk_iki:
+        for g in (itfaiye_gruplari.get("onemliyer") or [])[:2]:
             print(f"  - {g.get('ADI')} ({g.get('ILCE')})")
 
         # 4. İZUM Ana Arter Hız ve Seyahat Süresi Verileri

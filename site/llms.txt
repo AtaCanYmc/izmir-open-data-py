@@ -1,73 +1,38 @@
-# İzmir Open Data Python (izmir-open-data-py)
+# izmir-open-data-py
 
-> İzmir Büyükşehir Belediyesi Açık Veri Portalı için modern, asenkron Python SDK, terminal CLI aracı, veri bilimi entegrasyonları (Pandas, Polars, Parquet) ve Model Context Protocol (MCP) sunucusu.
+> İzmir Büyükşehir Belediyesi açık verisi için asenkron Python istemcisi, terminal aracı (`izmir-data`) ve MCP sunucusu (`izmir-mcp`). Python 3.11+, Apache-2.0. API anahtarı gerekmez.
 
-## Genel Bakış
-- Paket: `izmir-open-data-py` (PyPI)
-- Lisans: Apache-2.0
-- GitHub: https://github.com/AtaCanYmc/izmir-open-data-py
-- Web Sitesi: https://atacanymc.github.io/izmir-open-data-py/
-- Homebrew Tap: https://github.com/AtaCanYmc/homebrew-tap
-- API Uç Noktaları: https://atacanymc.github.io/izmir-open-data-py/ENDPOINTS.html
-- CLI Kılavuzu: https://atacanymc.github.io/izmir-open-data-py/CLI.html
-- MCP Sunucusu: https://atacanymc.github.io/izmir-open-data-py/MCP.html
-- Resmi Şartnameler: https://atacanymc.github.io/izmir-open-data-py/specs/index.html
+Bilinmesi gerekenler:
 
-## Kurulum
-```bash
-# Homebrew ile doğrudan terminal araçlarını kurma (macOS / Linux)
-brew install AtaCanYmc/tap/izmir-data
+- Kurulum: `pip install izmir-open-data-py`. Pandas, Polars ve Parquet için `pip install "izmir-open-data-py[data]"`. Yalnızca terminal aracı: `brew install AtaCanYmc/tap/izmir-data`.
+- Bütün servis metotları `async` çalışır ve `IzmirClient` üzerindeki modüllerden çağrılır: `await client.eshot.get_hatlar()`.
+- Metotların çoğu ham JSON (`dict` veya `list[dict]`) döndürür. `metro` Pydantic nesneleri döndürür.
+- Bilinen sorun: `kamu`, `kutuphane`, `muhtarliklar`, `plaj`, `sosyal` ve `spor` modüllerindeki tipli CBS metotları alanları `None` döndürür. Bunun yerine ham katmanı çekin: `await client.get("ibb/cbs/plajlar")`.
+- MCP sunucusu: `uvx --from izmir-open-data-py izmir-mcp`.
 
-# pip veya uv ile Python kütüphanesi kurulumu
-pip install izmir-open-data-py
-
-# İsteğe bağlı veri bilimi eklentileriyle (pandas, polars, pyarrow)
-pip install "izmir-open-data-py[all]"
-```
-
-## Temel Kullanım (Python)
 ```python
 import asyncio
-from izmir_open_data import IzmirClient, to_dataframe, to_polars
+
+from izmir_open_data import IzmirClient
+
 
 async def main():
-    async with IzmirClient(cache=True) as client:
-        # Canlı ESHOT otobüs konumları
-        konumlar = await client.eshot.get_hat_otobus_konumlari(5)
-        print("Otobüsler:", len(konumlar))
+    async with IzmirClient() as client:
+        for eczane in await client.eczaneler.get_nobetci_list():
+            print(eczane["Adi"], eczane["Bolge"], eczane["Telefon"])
 
-        # Nöbetçi eczaneler
-        eczaneler = await client.eczaneler.get_nobetci_list()
-        print("Eczaneler:", len(eczaneler))
-
-        # BİSİM istasyonları ve DataFrame dönüşümü
-        bisim = await client.bisim.get_istasyon_list()
-        df = to_dataframe(bisim)
-        print(df.head())
-
-        # CKAN Açık Veri Katalog Arama
-        sonuclar = await client.ckan.search_packages(q="otopark")
-        print(f"Bulunan paketler: {sonuclar.get('count', 0)}")
 
 asyncio.run(main())
 ```
 
-## CLI Komutları
-- `izmir-data get cbs/bisimistasyon`: BİSİM istasyonlarını çeker ve ASCII tablolar
-- `izmir-data get otopark/otoparklar`: İZELMAN otopark doluluklarını listeler
-- `izmir-data search <query> [-l limit]`: CKAN açık veri katalog araması
-- `izmir-data datastore <resource_id> [-l limit]`: CKAN datastore canlı kayıtları
+## Belgeler
 
-## Model Context Protocol (MCP)
-LLM ajanları (Claude Desktop, Cursor, vb.) için MCP sunucusu:
-```json
-{
-  "mcpServers": {
-    "izmir-open-data": {
-      "command": "uvx",
-      "args": ["izmir-open-data-py"]
-    }
-  }
-}
-```
-Sağlanan araçlar: `list_endpoints`, `call_endpoint`, `get_dataset`.
+- [Python istemcisi](https://atacanymc.com.tr/izmir-open-data-py/CLIENT.html): kullanım, önbellek, yeniden deneme, CKAN sorguları, dışa aktarma, hatalar
+- [Terminal aracı](https://atacanymc.com.tr/izmir-open-data-py/CLI.html): `izmir-data` komutları ve seçenekleri
+- [MCP sunucusu](https://atacanymc.com.tr/izmir-open-data-py/MCP.html): kurulum, araçlar ve sınırlar
+- [Uç nokta kataloğu](https://atacanymc.com.tr/izmir-open-data-py/ENDPOINTS.html): bütün modüller ve metotlar
+
+## Optional
+
+- [Servis şartnameleri](https://atacanymc.com.tr/izmir-open-data-py/specs/index.html): belediyenin web servis belgelerinin dökümü
+- [Kaynak kod](https://github.com/AtaCanYmc/izmir-open-data-py)

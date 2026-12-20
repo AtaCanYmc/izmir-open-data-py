@@ -50,7 +50,22 @@ uv run ruff format --check .
 
 # 4. Statik tip denetimi
 uv run mypy src
+
+# 5. Dokumantasyon sitesini olusturun ve ic baglantilari denetleyin
+uv run python scripts/build_site.py
 ```
+
+## Dokümantasyon
+
+Site sayfaları `docs/*.md` dosyalarından üretilir; üretilen HTML depoya eklenmez. Elle düzenlenen tek sayfa `site/index.html` dosyasıdır. Yeni bir belge eklediğinizde `scripts/build_site.py` içindeki sayfa listesine de ekleyin.
+
+Siteyi yerelde görmek için önce yukarıdaki betiği çalıştırın, ardından:
+
+```bash
+python -m http.server --directory site
+```
+
+Ana sayfadaki harita `uv run python scripts/build_map.py` ile canlı veriden yeniden çizilir.
 
 ## Pull Request Süreci
 

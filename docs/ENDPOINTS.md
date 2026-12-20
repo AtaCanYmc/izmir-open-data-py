@@ -1,20 +1,25 @@
-# İzmir Open Data API Endpoint Listesi
+# Uç nokta kataloğu
 
-İzmir Büyükşehir Belediyesi Açık Veri Portalı ve Open API servislerinin `izmir-open-data-py` kütüphanesi içindeki sınıf ve metod dağılımları.
+Belediye servislerinin `IzmirClient` içindeki karşılıkları. Her modül istemcinin bir özelliğidir: `await client.eshot.get_hatlar()`.
+
+Metotların çoğu ham JSON (`dict` veya `list`) döndürür; ayrıntı için [Dönen veri](CLIENT.md#dönen-veri) bölümüne bakın. Servislerin çalışması belediyeye bağlıdır; anlık durumu `izmir-data health` ile denetleyebilirsiniz.
 
 ## Afetler (`client.afetler`)
-| Metod Adı | Açıklama |
-|---|---|
+
+| Metot | Açıklama |
+| --- | --- |
 | `get_acil_durum_toplanma_alanlari()` | Afet ve acil durum toplanma alanlarına ait ilçe, mahalle ve konum bilgilerini içeren web servisi. |
 
-## Bisim (`client.bisim`)
-| Metod Adı | Açıklama |
-|---|---|
+## BİSİM (`client.bisim`)
+
+| Metot | Açıklama |
+| --- | --- |
 | `get_istasyon_list()` | İstasyonların konum, kapasite ve bisiklet sayılarını içeren web servisi. |
 
-## Cografi (`client.cografi`)
-| Metod Adı | Açıklama |
-|---|---|
+## Coğrafi (`client.cografi`)
+
+| Metot | Açıklama |
+| --- | --- |
 | `get_ada_yarimada_list()` | Ada ve yarımada konum bilgilerini içeren web servisi. |
 | `get_burunlar_list()` | Burun konum bilgilerini içeren web servisi. |
 | `get_dag_tepe_list()` | Dağ ve tepelerin konum bilgilerini içeren web servisi. |
@@ -25,14 +30,16 @@
 | `get_ormanlar_list()` | Ormanların konum bilgilerini içeren web servisi. |
 
 ## Eczaneler (`client.eczaneler`)
-| Metod Adı | Açıklama |
-|---|---|
+
+| Metot | Açıklama |
+| --- | --- |
 | `get_list()` | Eczanelerin bilgilerini içeren web servisi. |
 | `get_nobetci_list()` | Nöbetçi eczanelerin bilgilerini içeren web servisi. |
 
-## Egitim (`client.egitim`)
-| Metod Adı | Açıklama |
-|---|---|
+## Eğitim (`client.egitim`)
+
+| Metot | Açıklama |
+| --- | --- |
 | `get_anaokullar_list()` | Anaokulu konum bilgilerini içeren web servisi. |
 | `get_engelli_okullari_list()` | Engelliler okulu konum bilgilerini içeren web servisi. |
 | `get_etut_merkezleri_list()` | Etüt eğitim merkezleri konum bilgilerini içeren web servisi. |
@@ -46,9 +53,10 @@
 | `get_sanat_okullari_list()` | Sanat okulları konum bilgilerini içeren web servisi. |
 | `get_universiteler_list()` | Üniversiteler konum bilgilerini içeren web servisi. |
 
-## Eshot (`client.eshot`)
-| Metod Adı | Açıklama |
-|---|---|
+## ESHOT (`client.eshot`)
+
+| Metot | Açıklama |
+| --- | --- |
 | `get_baglanti_hatlari()` | Diğer ulaşım araçları ile bağlantılı otobüs hatlarının listesini içeren web servisi (CSV). |
 | `get_baglanti_tipleri()` | Otobüs hatlarının diğer ulaşım araçları ile bağlantı tiplerini içeren web servisi (CSV). |
 | `get_duraga_yaklasan_otobus_list()` | Bir durağa yaklaşan otobüslerin listesi, konumu ve diğer bilgilerini içeren web servisi. |
@@ -61,38 +69,44 @@
 | `get_yakin_durak_list()` | Koordinat (enlem, boylam) değerlerine göre en yakın durakları listeler. |
 
 ## Etkinlikler (`client.etkinlikler`)
-| Metod Adı | Açıklama |
-|---|---|
+
+| Metot | Açıklama |
+| --- | --- |
 | `get_etkinlik_by_id()` | Belirli bir etkinliğin detay bilgilerini içeren web servisi. |
 | `get_list()` | Güncel kültür sanat etkinlikler listesini içeren web servisi. |
 
 ## Hizmet (`client.hizmet`)
-| Metod Adı | Açıklama |
-|---|---|
+
+| Metot | Açıklama |
+| --- | --- |
 | `get_hizmet_nokta_list()` | İzBB bünyesindeki hizmet noktalarını içeren web servisi. |
 
-## Iklim (`client.iklim`)
-| Metod Adı | Açıklama |
-|---|---|
+## İklim (`client.iklim`)
+
+| Metot | Açıklama |
+| --- | --- |
 | `get_gunluk_hava_kalitesi_olcumleri()` | Belirtilen tarihe göre hava kalitesi ölçüm değerlerini içeren web servisi. |
 | `get_hava_kalitesi_istasyonlari()` | Hava kalitesi ölçüm istasyonlarının konum bilgilerini içeren web servisi (CSV). |
 
-## Izban (`client.izban`)
-| Metod Adı | Açıklama |
-|---|---|
+## İZBAN (`client.izban`)
+
+| Metot | Açıklama |
+| --- | --- |
 | `get_durak_mesafeleri()` | İZBAN istasyonları arasındaki mesafe bilgilerini içeren web servisi (CSV). |
 | `get_hareket_saatleri()` | Banliyö hareket saatlerini içeren web servisi. |
 | `get_istasyon_list()` | Banliyö İstasyonlarının konum bilgileri içeren web servisi. |
 | `get_tarife()` | Banliyö fiyat tarifesi bilgisini içeren web servisi. |
 
-## Izmirimkart (`client.izmirimkart`)
-| Metod Adı | Açıklama |
-|---|---|
+## İzmirim Kart (`client.izmirimkart`)
+
+| Metot | Açıklama |
+| --- | --- |
 | `get_dolum_noktalari()` | İzmirimKart dolum noktalarının adres ve konum bilgilerini içeren web servisi (CSV). |
 
-## Izsu (`client.izsu`)
-| Metod Adı | Açıklama |
-|---|---|
+## İZSU (`client.izsu`)
+
+| Metot | Açıklama |
+| --- | --- |
 | `get_ariza_kaynakli_kesinti_list()` | Arıza kaynaklı düzensiz su kesintilerinin ilçe, mahalle, kesinti süresi, sebebi ve açıklama verilerini içeren web servisi. |
 | `get_baraj_doluluk_oranlari()` | Barajların doluluk oranlarını içeren web servisi. |
 | `get_baraj_su_kalite_raporlari()` | Baraj su kalite raporlarını içeren web servisi. |
@@ -103,14 +117,16 @@
 | `get_izsu_vezne_list()` | Vezne adresleri, telefonları ve konum bilgilerini içeren web servisi. |
 | `get_su_uretimi_dagilimi()` | Su üretiminin aylara ve kaynaklara göre dağılımını içeren web servisi. |
 
-## Iztek (`client.iztek`)
-| Metod Adı | Açıklama |
-|---|---|
+## İZTEK (`client.iztek`)
+
+| Metot | Açıklama |
+| --- | --- |
 | `get_askida_izmirim_kart_istatistik()` | Askıda İzmirim Kart istatistiklerini içeren web servisi. |
 
 ## Kamu (`client.kamu`)
-| Metod Adı | Açıklama |
-|---|---|
+
+| Metot | Açıklama |
+| --- | --- |
 | `get_bankalar_list()` | Bankalar konum bilgilerini içeren web servisi. |
 | `get_belediyeler_list()` | Belediye ve birimler konum bilgilerini içeren web servisi. |
 | `get_bolge_mudurlukleri_list()` | Bölge müdürlükleri konum bilgilerini içeren web servisi. |
@@ -128,9 +144,10 @@
 | `get_turizm_danisma_list()` | Turizm danışma müdürlükleri konum bilgilerini içeren web servisi. |
 | `get_vergi_daireleri_list()` | Vergi daireleri konum bilgilerini içeren web servisi. |
 
-## Kutuphane (`client.kutuphane`)
-| Metod Adı | Açıklama |
-|---|---|
+## Kütüphane (`client.kutuphane`)
+
+| Metot | Açıklama |
+| --- | --- |
 | `get_galeri_ve_salonlar_list()` | Sanat galerisi ve sergi salonları konum bilgilerini içeren web servisi. |
 | `get_kultur_merkezleri_list()` | Kültür merkezleri konum bilgilerini içeren web servisi. |
 | `get_kutuphaneler_list()` | Kütüphaneler konum bilgilerini içeren web servisi. |
@@ -141,40 +158,46 @@
 | `get_tiyatrolar_list()` | Tiyatrolar konum bilgilerini içeren web servisi. |
 
 ## Metro (`client.metro`)
-| Metod Adı | Açıklama |
-|---|---|
+
+| Metot | Açıklama |
+| --- | --- |
 | `get_durak_mesafeleri()` | Metro istasyonları arasındaki mesafe bilgilerini içeren web servisi (CSV). |
 | `get_istasyon_list()` | Metro istasyonları sıra ve konum verisi bilgileri içeren web servis. |
 
-## Muhtarliklar (`client.muhtarliklar`)
-| Metod Adı | Açıklama |
-|---|---|
+## Muhtarlıklar (`client.muhtarliklar`)
+
+| Metot | Açıklama |
+| --- | --- |
 | `get_list()` | Muhtarlıklar hakkında bilgi ve coğrafi konumlarını içeren web servisi. |
 
 ## Otopark (`client.otopark`)
-| Metod Adı | Açıklama |
-|---|---|
+
+| Metot | Açıklama |
+| --- | --- |
 | `get_list()` | Otoparkların konumu, dolu-boş adetleri, çalışma saatleri bilgilerini içeren web servisi. |
 | `get_ucretler()` | İzelman otopark ücretlerini içeren web servisi (CKAN). |
 
 ## Pazarlar (`client.pazarlar`)
-| Metod Adı | Açıklama |
-|---|---|
+
+| Metot | Açıklama |
+| --- | --- |
 | `get_balik_hal_fiyatlari()` | Balık hal fiyatlarını içeren web servisi. |
 | `get_list()` | Semt pazar yerlerinin listesi, günleri ve konum bilgileri içeren web servisi. |
 | `get_sebze_meyve_hal_fiyatlari()` | Sebze ve meyve hal fiyatlarını içeren web servisi. |
 
 ## Plaj (`client.plaj`)
-| Metod Adı | Açıklama |
-|---|---|
+
+| Metot | Açıklama |
+| --- | --- |
 | `get_fuar_list()` | Fuar alanları konum bilgilerini içeren web servisi. |
 | `get_hamamlar_list()` | Hamamlar konum bilgilerini içeren web servisi. |
 | `get_kaplicalar_list()` | Kaplıcalar konum bilgilerini içeren web servisi. |
 | `get_plajlar_list()` | Plajlar konum bilgilerini içeren web servisi. |
 
-## Saglik (`client.saglik`)
-| Metod Adı | Açıklama |
-|---|---|
+## Sağlık (`client.saglik`)
+
+| Metot | Açıklama |
+| --- | --- |
 | `get_acil_yardim_istasyonlari_list()` | Acil yardım istasyonları konum bilgilerini içeren web servisi. |
 | `get_agiz_dis_sagligi_merkezleri_list()` | Ağız ve diş sağlığı merkezleri konum bilgilerini içeren web servisi. |
 | `get_aile_sagligi_merkezleri_list()` | Aile sağlığı merkezleri konum bilgilerini içeren web servisi. |
@@ -190,8 +213,9 @@
 | `get_veterinerlikler_list()` | Veterinerlikler konum bilgilerini içeren web servisi. |
 
 ## Sosyal (`client.sosyal`)
-| Metod Adı | Açıklama |
-|---|---|
+
+| Metot | Açıklama |
+| --- | --- |
 | `get_aile_dayanisma_merkezleri_list()` | Aile dayanışma merkezleri konum bilgilerini içeren web servisi. |
 | `get_cocuk_genclik_merkezleri_list()` | Çocuk ve gençlik merkezleri konum bilgilerini içeren web servisi. |
 | `get_cocuk_yuvalari_list()` | Çocuk yuvaları konum bilgilerini içeren web servisi. |
@@ -200,21 +224,24 @@
 | `get_yetistirme_yurtlari_list()` | Yetiştirme yurtları konum bilgilerini içeren web servisi. |
 
 ## Spor (`client.spor`)
-| Metod Adı | Açıklama |
-|---|---|
+
+| Metot | Açıklama |
+| --- | --- |
 | `get_hipodrom_list()` | Hipodrom konum bilgilerini içeren web servisi. |
 | `get_spor_salonlari_list()` | Spor salonları ve sahaları konum bilgilerini içeren web servisi. |
 | `get_stadyumlar_list()` | Stadyumlar konum bilgilerini içeren web servisi. |
 | `get_yuruyus_yollari()` | Yürüyüş ve bisiklet parkurlarının bilgilerini içeren web servisi (CSV). |
 
 ## Taksi (`client.taksi`)
-| Metod Adı | Açıklama |
-|---|---|
+
+| Metot | Açıklama |
+| --- | --- |
 | `get_durak_list()` | Taksi durak bilgilerini içeren web servisi. |
 
 ## Tarihi (`client.tarihi`)
-| Metod Adı | Açıklama |
-|---|---|
+
+| Metot | Açıklama |
+| --- | --- |
 | `get_antik_kent_yapilari_list()` | Antik kent yapıları konum bilgilerini içeren web servisi. |
 | `get_antik_kentler_list()` | Antik kentler konum bilgilerini içeren web servisi. |
 | `get_kosk_ve_konaklar_list()` | Köşk ve konaklar konum bilgilerini içeren web servisi. |
@@ -224,13 +251,15 @@
 | `get_tarihi_yapilar_list()` | Tarihi yapılar konum bilgilerini içeren web servisi. |
 
 ## Trafik (`client.trafik`)
-| Metod Adı | Açıklama |
-|---|---|
+
+| Metot | Açıklama |
+| --- | --- |
 | `get_kamera_list()` | İzmir'deki trafik kameralarının listesini içeren web servisi (CSV). |
 
 ## Tramvay (`client.tramvay`)
-| Metod Adı | Açıklama |
-|---|---|
+
+| Metot | Açıklama |
+| --- | --- |
 | `get_durak_mesafeleri()` | Tramvay hatları için durak mesafelerini içeren web servisi (CSV). |
 | `get_hat_list()` | Tramvay hatları bilgisini içeren web servis: |
 | `get_istasyon_list()` | Sefer numarasına göre tramvay istasyonları listesini içeren web servis. |
@@ -239,16 +268,18 @@
 | `get_sefer_siklik_list()` | Sefer numarasına göre tramvay sefer sıklıkları bilgisini veren web servisi. |
 
 ## Tren (`client.tren`)
-| Metod Adı | Açıklama |
-|---|---|
+
+| Metot | Açıklama |
+| --- | --- |
 | `get_arac_muayene_istasyonlari_list()` | Araç muayene istasyonları konum bilgilerini içeren web servisi. |
 | `get_havaalani_list()` | Havaalanı konum bilgilerini içeren web servisi. |
 | `get_otobus_terminalleri_list()` | Şehirlerarası otobüs terminalleri konum bilgilerini içeren web servisi. |
 | `get_tren_garlari_list()` | Tren garları konum bilgilerini içeren web servisi. |
 
 ## Vapur (`client.vapur`)
-| Metod Adı | Açıklama |
-|---|---|
+
+| Metot | Açıklama |
+| --- | --- |
 | `get_calisma_gunleri()` | Vapurların çalışma günlerini içeren web servisi. |
 | `get_detay_list()` | Vapurların detaylı bilgilerini içeren web servisi (CSV). |
 | `get_hareket_saatleri()` | Vapur hareket saatleri bilgisini içeren web servisi. |
@@ -256,13 +287,15 @@
 | `get_iskele_list()` | Vapur ve arabalı vapur iskele bilgilerini içeren web servisi. |
 
 ## Wizmirnet (`client.wizmirnet`)
-| Metod Adı | Açıklama |
-|---|---|
+
+| Metot | Açıklama |
+| --- | --- |
 | `get_list()` | Ücretsiz-kablosuz internet hizmet noktaları ve lokasyon bilgilerini içeren web servisi. |
 
 ## CKAN (`client.ckan`)
-| Metod Adı | Açıklama |
-|---|---|
+
+| Metot | Açıklama |
+| --- | --- |
 | `search_packages(query, ...)` | İzmir Açık Veri Portalı üzerindeki tüm veri setlerinde metin, etiket ve format araması yapar. |
 | `get_package(id_or_name)` | Belirli bir veri setinin tüm kaynaklarını ve meta verilerini getirir. |
 | `list_packages(limit, offset)` | Portaldaki tüm veri seti slug isimlerini listeler. |
@@ -274,8 +307,9 @@
 | `list_tags(query)` | Portaldaki tüm etiketleri listeler. |
 
 ## İtfaiye (`client.itfaiye`)
-| Metod Adı | Açıklama |
-|---|---|
+
+| Metot | Açıklama |
+| --- | --- |
 | `get_gruplar()` | İtfaiye istasyonları ve gruplarının konum bilgilerini listeler (CBS). |
 | `get_acil_mudahale_istatistigi(...)` | Yangın ve kurtarma acil müdahale sayılarını sorgular (CKAN). |
 | `get_egitim_hizmetleri(...)` | İtfaiye eğitim hizmetleri istatistiklerini sorgular (CKAN). |
@@ -283,8 +317,9 @@
 | `dump_egitim_hizmetleri()` | Eğitim hizmetleri istatistiklerini toplu JSON olarak indirir. |
 
 ## İZUM (`client.izum`)
-| Metod Adı | Açıklama |
-|---|---|
+
+| Metot | Açıklama |
+| --- | --- |
 | `get_ana_arter_hiz_ve_sure(...)` | Ana arterler günlük hız ve seyahat süresi verilerini sorgular (CKAN). |
 | `get_vms_panolari(...)` | Işıklı Şehir Yönlendirme Panoları (VMS) konum ve boyut bilgilerini sorgular (CKAN). |
 | `get_arac_sayim_verileri(...)` | Ana arterler araç sayım verilerini sorgular (CKAN). |
@@ -294,15 +329,17 @@
 | `dump_arac_sayim_verileri()` | Araç sayım verilerini toplu JSON olarak indirir. |
 
 ## Turuncu Çember (`client.turuncucember`)
-| Metod Adı | Açıklama |
-|---|---|
+
+| Metot | Açıklama |
+| --- | --- |
 | `get_isletmeler()` | Turuncu Çember sertifikalı işletmeler listesini döndürür. |
 | `get_isletme(id)` | Belirli bir işletmenin sertifika detaylarını getirir. |
 | `get_sayilar()` | Turuncu Çember başvuru ve istatistik sayılarını getirir. |
 
 ## Tuvalet (`client.tuvalet`)
-| Metod Adı | Açıklama |
-|---|---|
+
+| Metot | Açıklama |
+| --- | --- |
 | `get_akilli_tuvaletler(...)` | Akıllı tuvaletlerin konum ve adres bilgilerini sorgular (CKAN). |
 | `get_moduler_tuvaletler(...)` | Modüler tuvalet ve bebek bakım alanlarının donanım ve erişilebilirlik verilerini sorgular (CKAN). |
 | `dump_akilli_tuvaletler()` | Akıllı tuvalet verilerini toplu JSON olarak indirir. |

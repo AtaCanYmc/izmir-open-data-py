@@ -8,8 +8,8 @@ Aşağıdaki tabloda güvenlik güncellemelerini aktif olarak alan sürümler be
 
 | Sürüm | Destek Durumu |
 | --- | --- |
-| `0.2.x` | Destekleniyor |
-| `< 0.2.0` | Desteklenmiyor |
+| `0.4.x` | Destekleniyor |
+| `< 0.4.0` | Desteklenmiyor |
 
 ## Güvenlik Açığı Bildirimi
 

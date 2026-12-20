@@ -1,38 +1,65 @@
-# İzmir Open Data Client (İstemci) Dokümantasyonu
+# Python istemcisi: IzmirClient
 
-`IzmirClient` (veya takma adıyla `IzmirAPI`), İzmir Büyükşehir Belediyesi Açık Veri Portalı ve Open API servislerine bağlanmanızı sağlayan asenkron, tip güvenli bir Python istemcisidir. `httpx` ve `pydantic` tabanlı geliştirilmiş olup REST, CSV ve CKAN Datastore servisleri için birleşik bir arayüz sunar.
+`IzmirClient`, belediyenin REST, CSV ve CKAN servislerini tek bir asenkron arayüzde toplar. `IzmirAPI` aynı sınıfın takma adıdır. HTTP katmanı `httpx` kullanır.
 
-## Temel Kullanım
+## Temel kullanım
 
-İstemciyi asenkron bir context manager içinde kullanmak, bağlantı havuzlarının güvenle yönetilmesini sağlar:
+İstemciyi `async with` ile açın; bağlantılar blok bitince kapanır.
 
 ```python
 import asyncio
+
 from izmir_open_data import IzmirClient
 
 
 async def main():
     async with IzmirClient() as client:
-        # Nöbetçi eczaneler
-        nobetci = await client.eczaneler.get_nobetci_list()
-        print(f"Nöbetçi eczane sayısı: {len(nobetci)}")
+        eczaneler = await client.eczaneler.get_nobetci_list()
+        for eczane in eczaneler[:3]:
+            print(eczane["Adi"], eczane["Bolge"], eczane["Telefon"])
 
-        # BİSİM istasyon durumları
-        istasyonlar = await client.bisim.get_istasyon_list()
-        for ist in istasyonlar.kayitlar[:3]:
-            print(f"{ist.adi}: {ist.bos_bisiklet_sayisi} bisiklet")
+        duraklar = await client.eshot.get_yakin_durak_list(38.4192, 27.1287)
+        print(duraklar[0]["adi"], round(duraklar[0]["mesafe"]), "m")
 
 
 asyncio.run(main())
 ```
 
-Context manager dışında kullanıldığında işiniz bittiğinde `await client.close()` çağrılmalıdır.
+`async with` kullanmıyorsanız işiniz bittiğinde `await client.close()` çağırın.
 
-## Gelişmiş Özellikler
+Bu sayfadaki diğer örnekler, yer kazanmak için bir `async` fonksiyonun içinde olduğunuzu ve `client` nesnesinin açık olduğunu varsayar.
 
-### 1. In-Memory TTL Önbellek (Cache)
+## Dönen veri
 
-Belediye sunucularına gereksiz tekrarlı istekleri önlemek için dahili bellek önbelleği:
+Metotların çoğu servisin JSON yanıtını olduğu gibi, yani `dict` veya `list[dict]` olarak döndürür. Alan adları belediyenin kullandığı adlardır (`Adi`, `ILCE`, `HAT_NO`). Metot imzasındaki Pydantic modeli bu durumda alanları gösteren bir referanstır.
+
+`client.metro` doğrulanmış Pydantic nesneleri döndürür; alanlara nokta ile erişilir (`istasyon.Adi`).
+
+Herhangi bir yanıtı kendiniz doğrulamak için `response_model` verin:
+
+```python
+from izmir_open_data.endpoints.eczaneler import Eczane
+
+eczaneler = await client.get("ibb/nobetcieczaneler", response_model=list[Eczane])
+print(eczaneler[0].Adi)
+```
+
+CBS katmanları kayıtları `onemliyer` anahtarı altında döndürür. `to_geojson()`, `to_dataframe()` ve `to_polars()` ham yanıttaki bu sarmalayıcıyı kendileri açar.
+
+### Bilinen sorun: boş alanlı CBS modelleri
+
+`kamu`, `kutuphane`, `muhtarliklar`, `plaj`, `sosyal` ve `spor` modüllerinde Pydantic nesnesi döndüren CBS metotları doğru sayıda kayıt getirir, ancak kayıtların alanları `None` kalır: servis `ADI` gönderirken model `Adi` bekler. Düzeltilene kadar katmanı ham olarak çekin:
+
+```python
+plajlar = await client.get("ibb/cbs/plajlar")
+print(plajlar["onemliyer"][0]["ADI"])
+```
+
+Katman yolları [CBS şartnamesinde](specs/CBS.md) listelenir.
+
+## Önbellek
+
+Aynı isteğin tekrar ağa çıkmasını önler. Kayıtlar TTL dolunca düşer; kapasite aşılırsa en eski kayıt çıkarılır.
 
 ```python
 from izmir_open_data import IzmirClient, MemoryCache
@@ -51,7 +78,7 @@ data2 = await client.eczaneler.get_nobetci_list()
 await client.clear_cache()
 ```
 
-### 2. İstek Yeniden Deneme (Retry Middleware with Jitter)
+## Yeniden deneme
 
 Geçici sunucu (5xx, 429) ve ağ hatalarında üstel geri çekilme ve rastgele sapma (jitter):
 
@@ -68,7 +95,7 @@ client = IzmirClient(
 )
 ```
 
-### 3. CKAN Akıcı Sorgu Oluşturucu (Query Builder)
+## CKAN sorguları
 
 CKAN Datastore kaynakları üzerinde zincirleme filtreleme, metin araması, sıralama ve sayfalama:
 
@@ -77,7 +104,7 @@ query = (
     client.ckan.query("d87de3c1-9bc0-4a8c-842a-90cd2a30d03a")
     .where("ILCE", "KONAK")
     .search("Alsancak")
-    .sort("TARIH", "desc")
+    .sort("MAHALLE", "asc")
     .page(1, 20)
 )
 
@@ -89,7 +116,7 @@ print(result["records"])
 all_records = await query.fetch_all(batch_size=100, max_records=500)
 ```
 
-### 4. GeoJSON Geometri Dönüştürücüsü
+## GeoJSON
 
 Belediyenin farklı koordinat formatlarını (CBS `BOYLAM`/`ENLEM`, Yazılım Şube `LokasyonX`/`LokasyonY`) standart RFC 7946 GeoJSON formatına dönüştürür:
 
@@ -108,9 +135,9 @@ print(geojson_data["type"])  # "FeatureCollection"
 print(geojson_data["features"][0]["geometry"]["coordinates"])
 ```
 
-### 5. Pandas & Polars DataFrame Dışa Aktarımı
+## Pandas ve Polars
 
-Veri analitiği ve yapay zeka iş akışları için tek satırda DataFrame dönüşümü:
+Bu dönüştürücüler ek paket ister: `pip install "izmir-open-data-py[data]"`.
 
 ```python
 from izmir_open_data import to_dataframe, to_polars
@@ -125,9 +152,9 @@ df = await client.ckan.query("res-uuid").where("ILCE", "KONAK").to_dataframe()
 pldf = await client.ckan.query("res-uuid").where("ILCE", "KONAK").to_polars()
 ```
 
-### 6. Asenkron Jeneratör Akışları (Streams)
+## Kayıt akışı
 
-Büyük veri setlerini (10.000+ kayıt) belleği şişirmeden akış halinde işleme:
+Büyük kaynakları tamamını belleğe almadan işler:
 
 ```python
 # Kayıt bazlı akış (item by item)
@@ -139,9 +166,9 @@ async for batch in client.ckan.query("res-uuid").stream_batches(batch_size=500):
     print(f"Alınan paket boyutu: {len(batch)}")
 ```
 
-### 7. Parquet ve GeoParquet Depolama Araçları
+## Parquet ve GeoParquet
 
-Verileri sıkıştırılmış sütun tabanlı Parquet veya WKB geometrili GeoParquet v1.1.0 formatında saklama:
+`[data]` eklentisi gerekir. Verileri sıkıştırılmış sütun tabanlı Parquet veya WKB geometrili GeoParquet v1.1.0 formatında saklama:
 
 ```python
 from izmir_open_data import to_parquet, read_parquet, to_geoparquet
@@ -155,7 +182,7 @@ parklar = await client.cografi.get_meydanlar_list()
 to_geoparquet(parklar, "meydanlar.geoparquet")
 ```
 
-### 8. Çevrimdışı Test Altyapısı (Mock Client)
+## Çevrimdışı test
 
 Ağ erişimi gerektirmeden birim testleri koşturmak veya air-gapped ortamlarda çalışmak için:
 
@@ -171,7 +198,7 @@ nobetci = await client.eczaneler.get_list()
 assert len(nobetci) > 0
 ```
 
-### 9. Tipli Hatalar, `Retry-After` ve İstek Bazlı Seçenekler
+## Hatalar ve istek seçenekleri
 
 İstemci tüm HTTP, zaman aşımı ve ağ hatalarını yapılandırılmış sınıflara dönüştürür (`IzmirDataError`, `APIError`, `TimeoutError`, `NetworkError`, `ValidationError`, `ParsingError`). `APIError` üzerinde `status`, `is_client_error`, `is_server_error`, `retry_after_ms`, `retryable`, `code` ve `url` alanları bulunur.
 
@@ -200,9 +227,9 @@ async with IzmirClient(
         print(exc.code, exc.url)
 ```
 
-### 10. RFC-4180 CSV Ayrıştırma, Tarih ve Koordinat Yardımcıları
+## CSV, tarih ve koordinat yardımcıları
 
-`get_csv()`, UTF-8 BOM, tırnak içi ayırıcılar ve prototip enjeksiyonu korumasıyla RFC-4180 uyumlu ayrıştırma yapar. `parse_numbers=False` veya `string_columns=[...]` ile belirli sütunlar metin olarak korunabilir.
+`get_csv()`, UTF-8 BOM, tırnak içi ayırıcılar ve tehlikeli alan adı filtresiyle RFC-4180 uyumlu ayrıştırma yapar. `parse_numbers=False` veya `string_columns=[...]` ile belirli sütunlar metin olarak korunabilir.
 
 ```python
 from izmir_open_data import (
@@ -219,7 +246,7 @@ iso_day = normalize_date("05.03.2026")  # "2026-03-05"
 lat = normalize_coordinate("38,4192")  # 38.4192
 ```
 
-### 11. CSV / NDJSON Akışı ve Katalog Sayfalama
+## CSV ve NDJSON akışı
 
 Büyük CSV dosyalarını satır satır okumak veya CKAN Datastore kayıtlarını NDJSON olarak aktarmak için:
 
@@ -242,7 +269,7 @@ async for line in stream_datastore_ndjson(client, "res-uuid", page_size=200):
     print(line)
 ```
 
-### 12. Sağlık Kontrolü, Şema Kayması ve Çapraz SDK Kontratı
+## Servis sağlığı
 
 Belediye servislerinin erişilebilirliğini, gecikmesini ve beklenen alanlardaki şema kaymasını denetlemek için `check_api_health`, `check_endpoint_health` ve `detect_schema_drift` kullanılabilir. Ortak kontrat `specs/api-contract.v1.json` dosyasında yer alır.
 
@@ -253,11 +280,13 @@ report = await check_api_health(client, probes=DEFAULT_HEALTH_PROBES, timeout=10
 print(report.overall_status, report.healthy, report.degraded, report.unhealthy)
 ```
 
-## Endpoint Grupları (Namespaces)
+## Servis modülleri
 
 - **Ulaşım:** `client.eshot`, `client.izban`, `client.metro`, `client.tramvay`, `client.vapur`, `client.taksi`, `client.izum`
-- **Gündelik Yaşam:** `client.bisim`, `client.otopark`, `client.trafik`, `client.izmirimkart`, `client.wizmirnet`
-- **Kent, Sağlık & Hijyen:** `client.eczaneler`, `client.saglik`, `client.afetler`, `client.iklim`, `client.izsu`, `client.tuvalet`, `client.turuncucember`, `client.itfaiye`
-- **Sosyal & Kültürel:** `client.etkinlikler`, `client.kutuphane`, `client.spor`, `client.tarihi`, `client.plaj`, `client.sosyal`
-- **Şehir Rehberi & Kamu:** `client.kamu`, `client.hizmet`, `client.pazarlar`, `client.egitim`, `client.muhtarliklar`, `client.cografi`, `client.iztek`, `client.tren`
-- **CKAN Açık Veri Portalı:** `client.ckan`
+- **Gündelik yaşam:** `client.bisim`, `client.otopark`, `client.trafik`, `client.izmirimkart`, `client.wizmirnet`
+- **Kent, sağlık ve hijyen:** `client.eczaneler`, `client.saglik`, `client.afetler`, `client.iklim`, `client.izsu`, `client.tuvalet`, `client.turuncucember`, `client.itfaiye`
+- **Sosyal ve kültürel:** `client.etkinlikler`, `client.kutuphane`, `client.spor`, `client.tarihi`, `client.plaj`, `client.sosyal`
+- **Şehir rehberi ve kamu:** `client.kamu`, `client.hizmet`, `client.pazarlar`, `client.egitim`, `client.muhtarliklar`, `client.cografi`, `client.iztek`, `client.tren`
+- **CKAN açık veri portalı:** `client.ckan`
+
+Her modülün metotları [uç nokta kataloğunda](ENDPOINTS.md) listelenir.

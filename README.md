@@ -1,343 +1,150 @@
-<!-- /* well-document · audit scorecard: G1:5 G2:5 G3:5 G4:5 G5:5 G6:5 · STATUS: PASS */ -->
 <p align="center">
-  <img src="assets/logo.png" width="220" alt="Izmir Open Data Logo">
+  <a href="https://atacanymc.com.tr/izmir-open-data-py/">
+    <img src="site/assets/banner.png" alt="ESHOT durakları, metro ve İZBAN hatlarından çizilmiş İzmir haritası üzerinde izmir-open-data-py adı" width="100%">
+  </a>
 </p>
 
-# izmir-open-data-py
+<p align="center">
+  İzmir Büyükşehir Belediyesi açık verisi için asenkron Python istemcisi, terminal aracı ve MCP sunucusu.
+</p>
 
-İzmir Büyükşehir Belediyesi Açık Veri Portalı API servisleri için geliştirilmiş modern, asenkron Python istemci kütüphanesi, terminal CLI aracı ve Model Context Protocol (FastMCP) sunucusu.
+<p align="center">
+  <a href="https://pypi.org/project/izmir-open-data-py/"><img src="https://img.shields.io/pypi/v/izmir-open-data-py?color=0b4a82" alt="PyPI"></a>
+  <a href="https://github.com/AtaCanYmc/izmir-open-data-py/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/AtaCanYmc/izmir-open-data-py/ci.yml?branch=main&label=CI" alt="CI"></a>
+  <a href="pyproject.toml"><img src="https://img.shields.io/badge/python-3.11%2B-0b4a82" alt="Python 3.11+"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/lisans-Apache--2.0-0b4a82" alt="Apache-2.0"></a>
+</p>
 
-[![PyPI](https://img.shields.io/pypi/v/izmir-open-data-py.svg?color=blue)](https://pypi.org/project/izmir-open-data-py/)
-[![Homebrew](https://img.shields.io/badge/Homebrew-izmir--data-orange.svg)](https://github.com/AtaCanYmc/homebrew-tap)
-[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-[![Python](https://img.shields.io/badge/Python-3.11+-blue.svg)](https://python.org)
-[![Pydantic](https://img.shields.io/badge/Pydantic-v2-e92063.svg)](https://pydantic.dev)
-[![Docs](https://img.shields.io/badge/docs-GitHub_Pages-blue.svg)](https://atacanymc.github.io/izmir-open-data-py/)
-[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
-[![MCP](https://img.shields.io/badge/MCP-Ready-success.svg)](https://modelcontextprotocol.io/)
+<p align="center">
+  <a href="https://atacanymc.com.tr/izmir-open-data-py/">Dokümantasyon</a> |
+  <a href="docs/ENDPOINTS.md">Uç noktalar</a> |
+  <a href="CHANGELOG.md">Değişiklikler</a> |
+  <a href="README.en.md">English</a>
+</p>
 
-[Türkçe](README.md) | [English](README.en.md) | [Canlı Web Portalı & Dokümantasyon](https://atacanymc.github.io/izmir-open-data-py/)
+Otobüs durakları, nöbetçi eczaneler, metro istasyonları, toplanma alanları ve portaldaki 260'tan fazla veri seti tek pakette. API anahtarı gerekmez. Yukarıdaki harita da bu paketle çekilen ESHOT, metro ve İZBAN verisinden [çizildi](scripts/build_map.py).
 
----
-
-## İçindekiler
-
-- [Sistem Mimarisi](#sistem-mimarisi)
-- [Kurulum](#kurulum)
-- [Hızlı Başlangıç](#hızlı-başlangıç)
-  - [1. Programatik Kütüphane Kullanımı](#1-programatik-kütüphane-kullanımı)
-  - [2. Terminal CLI Aracı](#2-terminal-cli-aracı)
-  - [3. Model Context Protocol (MCP) Sunucusu](#3-model-context-protocol-mcp-sunucusu)
-  - [4. Gelişmiş Özellikler (Önbellek, Retry, CKAN Query Builder, GeoJSON)](#4-gelişmiş-özellikler-önbellek-retry-ckan-query-builder-geojson)
-  - [5. Veri Bilimi Entegrasyonları (Pandas, Polars, Parquet, Streams)](#5-veri-bilimi-entegrasyonları-pandas-polars-parquet-streams)
-  - [6. Çevrimdışı Test Altyapısı (Mock Client)](#6-çevrimdışı-test-altyapısı-mock-client)
-- [Uç Nokta ve Servis Modülleri](#uç-nokta-ve-servis-modülleri)
-- [Geliştirme ve Test](#geliştirme-ve-test)
-- [Lisans](#lisans)
-
----
-
-## Sistem Mimarisi
-
-Kütüphane; uygulama kodları, komut satırı kullanıcıları ve yapay zeka ajanları için ortak bir asenkron istemci katmanı sunar. `httpx` tabanlı HTTP motoru REST servislerine, CKAN Datastore API'sine ve CBS veri kaynaklarına bağlanır.
-
-![İzmir Açık Veri Python uygulamalarını, veri bilimi araçlarını, izmir-data CLI'ı ve MCP ajanlarını çekirdek istemci ile belediye veri servislerine bağlayan sistem mimarisi.](docs/diagrams/architecture-tr.svg)
-
-Düzenlenebilir diyagram kaynağı: [architecture-tr.html](docs/diagrams/architecture-tr.html).
-
----
-
-## Kurulum
-
-### 1. Homebrew ile Kurulum (macOS / Linux CLI)
-
-Resmi `AtaCanYmc/tap` üzerinden doğrudan izole terminal aracı olarak kurabilirsiniz:
+## Hızlı başlangıç
 
 ```bash
-# Tap ekleyip kurma
-brew tap AtaCanYmc/tap
-brew install izmir-data
-
-# Veya doğrudan tek komutla:
-brew install AtaCanYmc/tap/izmir-data
-```
-
-Kurulum tamamlandığında hem `izmir-data` hem de `izmir-mcp` komutları terminalinizde kullanıma hazır olur.
-
-### 2. PyPI (pip / uv) ile Kütüphane Kurulumu
-
-```bash
-# Standart kütüphane kurulumu
 pip install izmir-open-data-py
-
-# uv ile projeye ekleme
-uv add izmir-open-data-py
-
-# Veri bilimi eklentileri (pandas, polars, pyarrow) ile kurulum
-pip install "izmir-open-data-py[data]"
 ```
-
-### 3. uvx ile Kurulumsuz Çalıştırma
-
-```bash
-uvx --from izmir-open-data-py izmir-data get nobetcieczaneler
-```
-
-### 4. Kaynak Koddan Geliştirici Kurulumu
-
-```bash
-git clone https://github.com/AtaCanYmc/izmir-open-data-py.git
-cd izmir-open-data-py
-
-# Geliştirme ortamı ve test araçlarıyla
-uv pip install -e ".[dev]"
-```
-
----
-
-## Hızlı Başlangıç
-
-### 1. Programatik Kütüphane Kullanımı
-
-Kütüphane tam tip tanımlamaları ve Pydantic V2 desteği içerir. `IzmirClient` (veya `IzmirAPI`) üzerinden ilgili servis ad alanlarına erişebilirsiniz:
 
 ```python
 import asyncio
+
 from izmir_open_data import IzmirClient
 
 
 async def main():
     async with IzmirClient() as client:
-        # Nöbetçi eczaneleri sorgulama
-        eczaneler = await client.eczaneler.get_nobetci_list()
-        print(f"Nöbetçi eczane sayısı: {len(eczaneler)}")
-
-        # ESHOT hat listesi
-        hatlar = await client.eshot.get_hatlar()
-        print(f"Toplam hat sayısı: {len(hatlar)}")
-
-        # BİSİM istasyon doluluk oranları
-        bisim = await client.bisim.get_istasyon_list()
-        for ist in bisim.kayitlar[:3]:
-            print(f"İstasyon: {ist.adi} | Boş Bisiklet: {ist.bos_bisiklet_sayisi}")
+        duraklar = await client.eshot.get_yakin_durak_list(38.4192, 27.1287)
+        for durak in duraklar[:3]:
+            print(durak["adi"], round(durak["mesafe"]), "m")
 
 
-if __name__ == "__main__":
-    asyncio.run(main())
+asyncio.run(main())
 ```
 
-### 2. Terminal CLI Aracı
-
-`izmir-data` komutu ile belediye veri setlerini doğrudan terminalde `table`, `json`, `csv` veya `ndjson` biçiminde görüntüleyebilirsiniz:
+### Terminalden
 
 ```bash
-# Yardım menüsü
-izmir-data --help
-
-# Portalda veri seti arama (kurum, etiket, sıralama ve JSON çıktısı ile)
-izmir-data search otopark --organization ulasim --sort "metadata_modified desc" --format json
-
-# Veri seti kaynaklarını ve Datastore şemasını inceleme
-izmir-data inspect akilli-tuvaletler
-
-# CKAN datastore sorgulama, filtreleme ve özet istatistikler
-izmir-data datastore d87de3c1-9bc0-4a8c-842a-90cd2a30d03a --filter ILCE=KONAK --format csv
-izmir-data stats d87de3c1-9bc0-4a8c-842a-90cd2a30d03a --by ILCE
-
-# Belediye API erişilebilirlik, gecikme ve şema kayması kontrolü
-izmir-data health --format json
-
-# Kabuk otomatik tamamlama betiği (bash, zsh, fish)
-izmir-data completion zsh
-
-# CBS veri setini tablo olarak görüntüleme
-izmir-data get cbs/afetaciltoplanmaalani
+brew install AtaCanYmc/tap/izmir-data
 ```
 
-Ayrıntılı komut açıklamaları için [docs/CLI.md](docs/CLI.md) sayfasına başvurabilirsiniz.
+```bash
+izmir-data datastore d87de3c1-9bc0-4a8c-842a-90cd2a30d03a \
+  --filter ILCE=KONAK --fields TESIS_ADI,ILCE,MAHALLE
+```
 
-### 3. Model Context Protocol (MCP) Sunucusu
+```text
+┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━┳━━━━━━━━━━━┓
+┃ TESIS_ADI                          ┃ ILCE  ┃ MAHALLE   ┃
+┡━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━╇━━━━━━━━━━━┩
+│ AKILLI WC-ALSANCAK LİMAN YANI      │ KONAK │ UMURBEY   │
+├────────────────────────────────────┼───────┼───────────┤
+│ AKILLI WC-HAVA KOMUTANLIĞI KARŞISI │ KONAK │ GÖZTEPE   │
+├────────────────────────────────────┼───────┼───────────┤
+│ AKILLI WC-KONAK VİYADÜK            │ KONAK │ YEŞİLTEPE │
+└────────────────────────────────────┴───────┴───────────┘
+```
 
-`izmir-open-data-py`, Claude Desktop veya Cursor gibi yapay zeka araçlarına belediye verilerini sunan standart bir FastMCP sunucusu (`izmir-mcp`) barındırır. Sunucu; `search_datasets`, `inspect_dataset`, `query_datastore`, `find_nearby_stops`, `summarize_datastore` üst düzey araçları ile `list_endpoints` ve `call_endpoint` araçlarını 64 KB yanıt sınırı korumasıyla sunar.
+Kurmadan denemek için: `uvx --from izmir-open-data-py izmir-data get nobetcieczaneler`
 
-`claude_desktop_config.json` dosyasına ekleyin:
+### Yapay zeka aracınızdan
+
+`izmir-mcp` sunucusunu Claude Desktop veya Cursor yapılandırmanıza ekleyin, ardından "Konak'ta bu gece hangi eczaneler nöbetçi?" diye sorun.
 
 ```json
 {
   "mcpServers": {
     "izmir-open-data": {
-      "command": "izmir-mcp"
+      "command": "uvx",
+      "args": ["--from", "izmir-open-data-py", "izmir-mcp"]
     }
   }
 }
 ```
 
-Ayrıntılı araç ve entegrasyon açıklamaları için [docs/MCP.md](docs/MCP.md) sayfasına başvurabilirsiniz.
+## Neler var?
 
-### 4. Gelişmiş Özellikler (Önbellek, Retry, CKAN Query Builder, GeoJSON)
+| Alan | Modüller |
+| --- | --- |
+| Toplu ulaşım | `eshot`, `metro`, `tramvay`, `izban`, `vapur`, `tren` |
+| Trafik ve araç | `izum`, `trafik`, `otopark`, `taksi`, `bisim`, `izmirimkart`, `iztek` |
+| Sağlık ve güvenlik | `eczaneler`, `saglik`, `afetler`, `itfaiye` |
+| Su, çevre ve hijyen | `izsu`, `iklim`, `tuvalet`, `turuncucember` |
+| Kültür ve eğitim | `etkinlikler`, `kutuphane`, `tarihi`, `egitim` |
+| Spor ve sosyal yaşam | `spor`, `plaj`, `sosyal`, `pazarlar` |
+| Kamu ve coğrafya | `kamu`, `hizmet`, `muhtarliklar`, `cografi`, `wizmirnet` |
+| Veri portalı | `ckan` |
 
-#### In-Memory TTL Önbellek (Cache)
+Bütün metotlar [uç nokta kataloğunda](docs/ENDPOINTS.md).
 
-Belediye sunucularına mükerrer istek gönderilmesini engellemek için TTL ve FIFO tabanlı dahili bellek önbelleği:
+İstemciyle birlikte gelenler:
 
-```python
-from izmir_open_data import IzmirClient, MemoryCache
+- **Dayanıklılık:** [önbellek](docs/CLIENT.md#önbellek), `Retry-After` destekli [yeniden deneme](docs/CLIENT.md#yeniden-deneme) ve [tipli hatalar](docs/CLIENT.md#hatalar-ve-istek-seçenekleri)
+- **Sorgulama:** CKAN için zincirlenebilir [sorgu oluşturucu](docs/CLIENT.md#ckan-sorguları) ve bellek dostu [kayıt akışı](docs/CLIENT.md#kayıt-akışı)
+- **Dışa aktarma:** [Pandas, Polars](docs/CLIENT.md#pandas-ve-polars), [Parquet, GeoParquet](docs/CLIENT.md#parquet-ve-geoparquet) ve [GeoJSON](docs/CLIENT.md#geojson)
+- **Test:** ağa çıkmayan [`MockIzmirClient`](docs/CLIENT.md#çevrimdışı-test)
 
-# 5 dakika varsayılan TTL ile önbelleği aktifleştirme
-client = IzmirClient(cache=True)
+Pandas, Polars ve Parquet için `pip install "izmir-open-data-py[data]"` kullanın.
 
-# Özel TTL (milisaniye) ve azami kayıt adedi ile:
-client = IzmirClient(cache=MemoryCache(default_ttl_ms=60_000, max_items=200))
+## Bilmeniz gerekenler
 
-# İlk çağrı ağdan çeker, ikincisi bellekten anında döner
-data1 = await client.eczaneler.get_nobetci_list()
-data2 = await client.eczaneler.get_nobetci_list()
+- Metotların çoğu servisin JSON yanıtını olduğu gibi (`dict` veya `list`) döndürür. Ayrıntı ve CBS modellerindeki bilinen sorun: [Dönen veri](docs/CLIENT.md#dönen-veri).
+- Servisleri belediye işletir; zaman zaman kesilebilir veya değişebilirler. Anlık durum için `izmir-data health` çalıştırın.
+- Bu bağımsız bir topluluk projesidir, İzmir Büyükşehir Belediyesi ile resmi bağlantısı yoktur. Veriler belediyenin açık veri lisansına tabidir.
 
-# Önbelleği temizleme
-await client.clear_cache()
-```
+## Dokümantasyon
 
-#### İstek Yeniden Deneme (Retry Middleware), Tipli Hatalar ve Sağlık İzleme
+| | |
+| --- | --- |
+| [Python istemcisi](docs/CLIENT.md) | Kullanım, önbellek, sorgular, dışa aktarma, hatalar |
+| [Terminal aracı](docs/CLI.md) | `izmir-data` komutları ve seçenekleri |
+| [MCP sunucusu](docs/MCP.md) | Kurulum, araçlar ve sınırlar |
+| [Uç nokta kataloğu](docs/ENDPOINTS.md) | Bütün modüller ve metotlar |
+| [Örnekler](docs/EXAMPLES.md) | Çalıştırılabilir betikler |
+| [Servis şartnameleri](docs/specs/README.md) | Belediyenin web servis belgelerinin dökümü |
 
-Geçici 5xx, 429 (`Retry-After` destekli) ve ağ kesintilerinde rastgele sapmalı (jitter) üstel geri çekilme, yapılandırılmış hata sınıfları (`APIError`, `TimeoutError`, `NetworkError`, `ValidationError`), CSV/NDJSON akışı (`stream_csv_rows`, `stream_datastore_ndjson`) ve sağlık/şema kayması izleme (`check_api_health`, `detect_schema_drift`):
+<details>
+<summary>Sistem mimarisi</summary>
 
-```python
-from izmir_open_data import IzmirClient, RetryConfig, check_api_health
+![Python uygulamalarını, veri bilimi araçlarını, izmir-data CLI'ı ve MCP ajanlarını çekirdek istemci ile belediye veri servislerine bağlayan mimari şeması.](docs/diagrams/architecture-tr.svg)
 
-client = IzmirClient(
-    retry=RetryConfig(
-        retries=3,  # Azami 3 deneme
-        base_delay_ms=300,  # Başlangıç beklemesi (ms)
-        max_delay_ms=3000,  # Tavan bekleme (ms)
-        max_retry_after_ms=60_000,  # Retry-After üst sınırı (ms)
-        jitter=True,  # Yük yığılmasını önleyen rastgele sapma
-    )
-)
+</details>
 
-report = await check_api_health(client)
-print(report.overall_status, report.healthy, report.degraded, report.unhealthy)
-```
-
-#### CKAN Akıcı Sorgu Oluşturucu (Query Builder)
-
-CKAN Datastore üzerinde zincirleme filtreleme, metin araması, sıralama ve otomatik sayfalama:
-
-```python
-query = (
-    client.ckan.query("d87de3c1-9bc0-4a8c-842a-90cd2a30d03a")
-    .where("ILCE", "KONAK")
-    .search("Alsancak")
-    .sort("TARIH", "desc")
-    .page(1, 20)
-)
-
-# İlk sayfayı çekme
-result = await query.execute()
-print(result["records"])
-
-# Otomatik sayfalamayla tüm kayıtları çekme
-all_records = await query.fetch_all(batch_size=100, max_records=500)
-```
-
-#### GeoJSON Geometri Dönüştürücüsü (GeoJSON Normalizer)
-
-Farklı belediye veri formatlarını (CBS `BOYLAM`/`ENLEM`, Yazılım Şube `LokasyonX`/`LokasyonY`) standart RFC 7946 GeoJSON formatına dönüştürme:
-
-```python
-from izmir_open_data import to_geojson, extract_coordinates
-
-# Tekil nokta koordinatını (boylam, enlem) olarak alma
-coords = extract_coordinates({"LokasyonX": "38.4192", "LokasyonY": "27.1287"})
-# (27.1287, 38.4192)
-
-# CBS veya POI listesini standart GeoJSON FeatureCollection formatına dönüştürme
-parklar = await client.cografi.get_meydanlar_list()
-geojson_data = to_geojson(parklar)
-
-print(geojson_data["type"])  # "FeatureCollection"
-print(geojson_data["features"][0]["geometry"]["coordinates"])
-```
-
-### 5. Veri Bilimi Entegrasyonları (Pandas, Polars, Parquet, Streams)
-
-Veri analitiği ve makine öğrenimi boru hatları için doğrudan dışa aktarım araçları:
-
-```python
-from izmir_open_data import to_dataframe, to_polars, to_parquet, to_geoparquet
-
-# 1. Pandas veya Polars DataFrame'e dönüştürme
-df = await client.ckan.query("res-id").where("ILCE", "KONAK").to_dataframe()
-pldf = await client.ckan.query("res-id").where("ILCE", "KONAK").to_polars()
-
-# 2. Asenkron jeneratör akışları (bellek dostu)
-async for item in client.ckan.query("res-id").stream(batch_size=200):
-    process(item)
-
-# 3. Sıkıştırılmış Parquet veya GeoParquet (WKB Point) olarak kaydetme
-await client.ckan.query("res-id").to_parquet("veriler.parquet")
-await client.ckan.query("res-id").to_geoparquet("mekansal_veriler.geoparquet")
-```
-
-### 6. Çevrimdışı Test Altyapısı (Mock Client)
-
-Ağ bağlantısı gerektirmeyen birim testleri koşturmak veya air-gapped ortamlarda çalışmak için dahili sahte veri seti altyapısı:
-
-```python
-from izmir_open_data import MockIzmirClient, get_fixture
-
-# Hazır test verilerine erişim
-eczaneler = get_fixture("eczaneler")
-
-# Mock istemci ile ağ isteği atmadan geliştirme yapma
-client = MockIzmirClient()
-nobetci = await client.eczaneler.get_list()
-assert len(nobetci) > 0
-```
-
----
-
-## Uç Nokta ve Servis Modülleri
-
-Kütüphane, İzmir Açık Veri Portalı üzerindeki servisleri modüler ad alanlarına ayırır:
-
-| Modül | Ad Alanı | Kapsam ve Temel Metotlar |
-| --- | --- | --- |
-| **Toplu Ulaşım** | `client.eshot`, `client.metro`, `client.tramvay`, `client.izban`, `client.vapur` | Hatlar, duraklar, hareket saatleri, güzergahlar ve canlı otobüs konumları. |
-| **Mikro Hareketlilik** | `client.bisim`, `client.taksi` | BİSİM akıllı bisiklet istasyonları, bisiklet dolulukları ve taksi durakları. |
-| **Sağlık & Eczane** | `client.eczaneler`, `client.saglik` | Nöbetçi eczaneler, tüm eczaneler, hastaneler ve acil yardım istasyonları. |
-| **Su & Altyapı** | `client.izsu`, `client.otopark`, `client.afetler` | Baraj doluluk oranları, su üretimi, otopark dolulukları ve toplanma alanları. |
-| **Kent & Hijyen** | `client.tuvalet`, `client.turuncucember`, `client.itfaiye`, `client.izum`, `client.trafik` | Akıllı tuvaletler, Turuncu Çember işletmeleri, itfaiye olay istatistikleri, İZUM hız ve araç sayımları. |
-| **Kültür & Sosyal** | `client.kutuphane`, `client.etkinlikler`, `client.egitim` | Kütüphaneler, müzeler, sinemalar, okullar ve etkinlik takvimi. |
-| **Kamu & Coğrafya** | `client.kamu`, `client.cografi`, `client.muhtarliklar` | Noterler, muhtarlıklar, PTT, göller, dağlar ve kıyı şeridi bilgileri. |
-| **Açık Veri CKAN** | `client.ckan`, `client.get_ckan()`, `client.get_ckan_dump()` | 260+ veri setinde arama, filtreleme, datastore sorguları ve dump indirme. |
-
-Tüm uç noktaların ayrıntılı listesi için [docs/ENDPOINTS.md](docs/ENDPOINTS.md), istemci yapılandırması için [docs/CLIENT.md](docs/CLIENT.md) sayfalarına bakabilirsiniz.
-
----
-
-## Geliştirme ve Test
-
-Tüm testleri ve kod standartlarını çalıştırmak için:
+## Katkı
 
 ```bash
-# Bağımlılıkları kurma
-uv pip install -e ".[dev]"
-
-# Birim testlerini çalıştırma
+git clone https://github.com/AtaCanYmc/izmir-open-data-py.git
+cd izmir-open-data-py
+uv sync --extra dev
 uv run pytest
-
-# Kod kalitesi ve biçimlendirme denetimi
-uv run ruff check .
-
-# Tip denetimi
-uv run mypy src
-
-# Canlı API entegrasyon testlerini çalıştırma (ağ erişimi gerektirir)
-LIVE_API_TESTS=1 uv run pytest tests/test_live_endpoints.py
 ```
 
----
+Yeni bir uç nokta, hata düzeltmesi veya belge iyileştirmesi göndermeden önce [katkı rehberine](CONTRIBUTING.md) bakın. Planlananlar [yol haritasında](ROADMAP.md), güvenlik bildirimleri için [güvenlik politikası](SECURITY.md).
 
 ## Lisans
 
-Bu proje [Apache 2.0 Lisansı](LICENSE) kapsamında lisanslanmıştır. Telif hakkı (c) 2026 Ata Can Yaymacı.
+[Apache 2.0](LICENSE). Telif hakkı (c) 2026 Ata Can Yaymacı.
