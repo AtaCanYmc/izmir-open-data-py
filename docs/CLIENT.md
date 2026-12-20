@@ -33,7 +33,12 @@ Bu sayfadaki diğer örnekler, yer kazanmak için bir `async` fonksiyonun içind
 
 Metotların çoğu servisin JSON yanıtını olduğu gibi, yani `dict` veya `list[dict]` olarak döndürür. Alan adları belediyenin kullandığı adlardır (`Adi`, `ILCE`, `HAT_NO`). Metot imzasındaki Pydantic modeli bu durumda alanları gösteren bir referanstır.
 
-`client.metro` doğrulanmış Pydantic nesneleri döndürür; alanlara nokta ile erişilir (`istasyon.Adi`).
+`client.metro` doğrulanmış Pydantic nesneleri döndürür; alanlara nokta ile erişilir (`istasyon.Adi`). `kamu`, `kutuphane`, `muhtarliklar`, `plaj` ve `sosyal` modüllerindeki CBS metotları da kayıtları `kayitlar` altında toplayan bir Pydantic nesnesi döndürür:
+
+```python
+plajlar = await client.plaj.get_plajlar_list()
+print(plajlar.kayitlar[0].adi, plajlar.kayitlar[0].yol)
+```
 
 Herhangi bir yanıtı kendiniz doğrulamak için `response_model` verin:
 
@@ -44,16 +49,7 @@ eczaneler = await client.get("ibb/nobetcieczaneler", response_model=list[Eczane]
 print(eczaneler[0].Adi)
 ```
 
-CBS katmanları kayıtları `onemliyer` anahtarı altında döndürür. `to_geojson()`, `to_dataframe()` ve `to_polars()` ham yanıttaki bu sarmalayıcıyı kendileri açar.
-
-### Bilinen sorun: boş alanlı CBS modelleri
-
-`kamu`, `kutuphane`, `muhtarliklar`, `plaj`, `sosyal` ve `spor` modüllerinde Pydantic nesnesi döndüren CBS metotları doğru sayıda kayıt getirir, ancak kayıtların alanları `None` kalır: servis `ADI` gönderirken model `Adi` bekler. Düzeltilene kadar katmanı ham olarak çekin:
-
-```python
-plajlar = await client.get("ibb/cbs/plajlar")
-print(plajlar["onemliyer"][0]["ADI"])
-```
+Ham CBS yanıtları kayıtları `onemliyer` anahtarı altında döndürür. `to_geojson()`, `to_dataframe()` ve `to_polars()` hem bu sarmalayıcıyı hem de Pydantic nesnelerini kendileri açar.
 
 Katman yolları [CBS şartnamesinde](specs/CBS.md) listelenir.
 
