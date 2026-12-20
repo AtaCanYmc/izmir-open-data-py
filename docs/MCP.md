@@ -1,56 +1,98 @@
-# İzmir Open Data MCP Sunucusu Dokümantasyonu
+# MCP sunucusu: izmir-mcp
 
-Proje, yapay zeka asistanlarının (Claude Desktop, Cursor, VS Code vb.) İzmir Büyükşehir Belediyesi Açık Veri Portalı ile doğrudan etkileşim kurabilmesi için **Model Context Protocol (MCP)** standartlarını destekler.
+`izmir-mcp`, Claude Desktop ve Cursor gibi yapay zeka araçlarının İzmir açık verisini sorgulamasını sağlayan bir [Model Context Protocol](https://modelcontextprotocol.io/) sunucusudur. FastMCP üzerine kuruludur ve `stdio` üzerinden haberleşir.
 
-`izmir-open-data-py`, `FastMCP` altyapısı üzerine inşa edilmiş entegre bir stdio sunucusu sunar. Tüm üst düzey araçlar argüman sınır doğrulaması ve `64 KB` yanıt boyutu koruması uygular.
+## Kurulum
 
-## Nasıl Başlatılır?
+En az kurulum isteyen yol `uvx` kullanmaktır; paketi izole bir ortamda kendisi indirir. [uv](https://docs.astral.sh/uv/) kurulu olmalıdır.
 
-```bash
-# Geliştirici / Debug modunda başlatmak için:
-izmir-mcp dev
+### Claude Desktop
 
-# Standart MCP I/O aktarımı ile başlatmak için:
-izmir-mcp run
-```
-
-## Claude Desktop ile Kurulum
-
-`claude_desktop_config.json` dosyanıza şu tanımlamayı ekleyebilirsiniz:
+`claude_desktop_config.json` dosyasına ekleyin. Dosya macOS'ta `~/Library/Application Support/Claude/`, Windows'ta `%APPDATA%\Claude\` altındadır.
 
 ```json
 {
   "mcpServers": {
     "izmir-open-data": {
-      "command": "izmir-mcp",
-      "args": ["run"]
+      "command": "uvx",
+      "args": ["--from", "izmir-open-data-py", "izmir-mcp"]
     }
   }
 }
 ```
 
-*Not: Paket bir sanal ortam (`.venv`) içindeyse `command` alanına sanal ortamdaki mutlak `izmir-mcp` yolunu yazın.*
+### Claude Code
 
-## Sağlanan Araçlar (Tools)
+```bash
+claude mcp add izmir-open-data -- uvx --from izmir-open-data-py izmir-mcp
+```
 
-### Üst Düzey Katalog ve Sorgu Araçları
+### Cursor
 
-1. **`search_datasets(query, limit=10, offset=0, fq=None, sort=None)`**
-   CKAN veri seti kataloğunda arama yapar ve kısa veri seti özetleri döndürür.
-2. **`inspect_dataset(dataset, resource_limit=20)`**
-   Bir CKAN veri setini, kaynaklarını ve sorgulanabilir Datastore kaynaklarının alan şemasını döndürür.
-3. **`query_datastore(resource_id, query=None, filters=None, fields=None, sort=None, limit=20, offset=0)`**
-   CKAN Datastore kaynağını filtre, alan seçimi, tam metin araması, sıralama ve sayfalama ile sorgular.
-4. **`find_nearby_stops(latitude, longitude, limit=10)`**
-   Verilen WGS84 enlem ve boylama en yakın ESHOT otobüs duraklarını mesafeye göre sıralı döndürür.
-5. **`summarize_datastore(resource_id, group_by=None, sample_limit=500, top_n=20)`**
-   Datastore kaynağının toplam kayıt sayısını, alan şemasını ve isteğe bağlı `group_by` alan dağılımını özetler.
+Claude Desktop ile aynı JSON tanımını projenizdeki `.cursor/mcp.json` dosyasına yazın.
 
-### Genel Servis Araçları
+### Kurulu komutla
 
-6. **`list_endpoints()`**
-   `IzmirClient` içindeki tüm ad alanlarını ve çağrılabilir servis metotlarını listeler.
-7. **`call_endpoint(namespace, endpoint_name, kwargs_dict=None, args=None)`**
-   Belirli bir servis ad alanındaki metodu pozisyonel veya anahtar kelime argümanlarıyla çağırır.
-8. **`get_dataset(dataset_id)`**
-   *(Geriye dönük uyumluluk için korunur.)* `ibb/{dataset_id}` yoluna ham HTTP GET isteği atar.
+Paketi Homebrew veya `pip` ile kurduysanız `uvx` gerekmez; `command` değerini `izmir-mcp` yapın ve `args` satırını kaldırın. Paket bir sanal ortamdaysa komutun mutlak yolunu yazın.
+
+## Ne sorabilirsiniz?
+
+- "Konak'ta bu gece hangi eczaneler nöbetçi?"
+- "38.4192, 27.1287 konumuna en yakın beş otobüs durağı hangisi?"
+- "Açık veri portalında otoparkla ilgili hangi veri setleri var?"
+- "Akıllı tuvaletler ilçelere göre nasıl dağılıyor?"
+
+## Araçlar
+
+| Araç | Ne yapar? |
+| --- | --- |
+| `search_datasets` | Katalogda arama yapar, kısa veri seti özetleri döndürür |
+| `inspect_dataset` | Bir veri setinin kaynaklarını ve alan şemasını döndürür |
+| `query_datastore` | Datastore kaynağını filtre, alan seçimi, arama ve sıralamayla sorgular |
+| `summarize_datastore` | Kayıt sayısını, alanları ve bir alanın değer dağılımını özetler |
+| `find_nearby_stops` | Verilen koordinata en yakın ESHOT duraklarını mesafeye göre sıralar |
+| `list_endpoints` | İstemcideki bütün servis metotlarını listeler |
+| `call_endpoint` | Listelenen bir metodu argümanlarıyla çağırır |
+| `get_dataset` | `ibb/{dataset_id}` yolundaki ham veriyi getirir (geriye dönük uyumluluk) |
+
+### Parametreler
+
+```python
+search_datasets(query, limit=10, offset=0, fq=None, sort=None)
+inspect_dataset(dataset, resource_limit=20)
+query_datastore(
+    resource_id,
+    query=None,
+    filters=None,
+    fields=None,
+    sort=None,
+    limit=20,
+    offset=0,
+)
+summarize_datastore(resource_id, group_by=None, sample_limit=500, top_n=20)
+find_nearby_stops(latitude, longitude, limit=10)
+list_endpoints()
+call_endpoint(namespace, endpoint_name, kwargs_dict=None, args=None)
+get_dataset(dataset_id)
+```
+
+## Sınırlar
+
+Üst düzey arama, inceleme, sorgu ve özet araçları argümanları doğrular ve yanıtı 64 KB ile sınırlar. Sınır aşıldığında araç hata döndürür; `limit` değerini düşürmek veya `fields` ile daha az alan seçmek gerekir.
+
+| Parametre | Üst sınır |
+| --- | --- |
+| `search_datasets.limit` | 50 |
+| `query_datastore.limit` | 100 |
+| `summarize_datastore.sample_limit` | 1000 |
+| `find_nearby_stops.limit` | 50 |
+
+## Kendi aracınızı ekleme
+
+Sunucu nesnesi dışa açıktır; kendi araçlarınızı aynı sunucuya kaydedebilirsiniz. Çalışan örnek: [`examples/mcp_example.py`](../examples/mcp_example.py).
+
+Sunucuyu elle denemek için MCP Inspector'ı kullanın:
+
+```bash
+npx @modelcontextprotocol/inspector uvx --from izmir-open-data-py izmir-mcp
+```

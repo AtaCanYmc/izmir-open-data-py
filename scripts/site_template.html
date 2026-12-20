@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>try { const t = localStorage.getItem("color-scheme"); if (t) document.documentElement.dataset.theme = t; } catch {}</script>
+  <title>$title | izmir-open-data-py</title>
+  <meta name="description" content="$description">
+  <link rel="canonical" href="$canonical">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="izmir-open-data-py">
+  <meta property="og:url" content="$canonical">
+  <meta property="og:title" content="$title">
+  <meta property="og:description" content="$description">
+  <meta property="og:image" content="${base_url}assets/banner.png">
+  <meta property="og:locale" content="tr_TR">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/svg+xml" href="${root}assets/logo.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass+Mono:wght@400;600&family=Overpass:wght@400;600;700;800&display=swap">
+  <link rel="stylesheet" href="${root}styles.css">
+</head>
+<body class="docs">
+  <a class="skip-link" href="#icerik">İçeriğe geç</a>
+  <header class="site-header">
+    <a class="brand" href="${root}index.html"><img src="${root}assets/logo.svg" alt="" width="28" height="28">izmir-open-data-py <span class="version">v$version</span></a>
+    <div class="header-links">
+      <a href="https://pypi.org/project/izmir-open-data-py/">PyPI</a>
+      <a href="https://github.com/AtaCanYmc/izmir-open-data-py">GitHub</a>
+      <button type="button" class="theme-toggle" aria-label="Açık ve koyu tema arasında geçiş yap"></button>
+    </div>
+  </header>
+  <div class="docs-layout">
+    <details class="docs-nav" open>
+      <summary>Belgeler</summary>
+      <nav aria-label="Belgeler">
+$nav
+      </nav>
+    </details>
+    <main id="icerik" class="prose">
+$content
+      <p class="edit-link"><a href="$edit_url">Bu sayfayı GitHub'da düzenle</a></p>
+    </main>
+    <nav class="toc" aria-label="Bu sayfada">
+$toc
+    </nav>
+  </div>
+  <footer class="site-footer">
+    <p>Apache 2.0 lisanslı, bağımsız bir topluluk projesi. İzmir Büyükşehir Belediyesi ile resmi bağlantısı yoktur.</p>
+  </footer>
+  <script src="${root}app.js" defer></script>
+</body>
+</html>

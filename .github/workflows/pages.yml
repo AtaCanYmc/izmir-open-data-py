@@ -7,6 +7,7 @@ on:
     paths:
       - 'site/**'
       - 'scripts/build_site.py'
+      - 'scripts/site_template.html'
       - 'docs/**'
       - '.github/workflows/pages.yml'
       - 'pyproject.toml'
@@ -37,6 +38,7 @@ jobs:
 
       - name: Build site pages
         run: |
+          pip install markdown-it-py pygments
           python scripts/build_site.py
 
       - name: Setup Pages

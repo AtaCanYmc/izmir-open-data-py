@@ -1,116 +1,148 @@
-# İzmir Open Data Terminal CLI Dokümantasyonu
+# Terminal aracı: izmir-data
 
-`izmir-data`, İzmir Büyükşehir Belediyesi Açık Veri Portalı ve REST servislerini terminal üzerinden doğrudan sorgulamak için geliştirilmiş bir komut satırı aracıdır.
+`izmir-data`, belediyenin REST servislerini ve `acikveri.bizizmir.com` kataloğunu terminalden sorgular. Çıktıyı tablo, JSON, CSV veya NDJSON olarak verir.
 
-## Kurulum ve Çalıştırma
-
-Projeyi yerel olarak kurduğunuzda `izmir-data` komutu terminalinizde kullanılabilir hale gelir:
+## Kurulum
 
 ```bash
-uv pip install -e .
+# macOS / Linux
+brew install AtaCanYmc/tap/izmir-data
+
+# Kurmadan çalıştırma
+uvx --from izmir-open-data-py izmir-data get nobetcieczaneler
+
+# Python ortamına kurma
+pip install izmir-open-data-py
 ```
 
-Komut çalıştırıldığında yardım ve seçenekler:
+Tüm komutları görmek için `izmir-data --help`, tek bir komutun seçenekleri için `izmir-data search --help` yazın.
+
+## Ortak seçenekler
+
+Veri döndüren bütün komutlar bu seçenekleri kabul eder:
+
+| Seçenek | Açıklama | Varsayılan |
+| --- | --- | --- |
+| `--format`, `-f` | `table`, `json`, `csv` veya `ndjson` | `table` |
+| `--compact` | JSON çıktısını tek satıra indirir | kapalı |
+| `--timeout` | İstek zaman aşımı (saniye) | `30`, `health` için `10` |
+
+Veri çekilemediğinde komutlar sıfırdan farklı bir çıkış koduyla biter; betiklerde doğrudan kontrol edebilirsiniz.
+
+## get
+
+`openapi.izmir.bel.tr/api/ibb/` altındaki bir veri setini çeker. Argüman, bu adresten sonraki yoldur.
 
 ```bash
-izmir-data --help
-```
-
-Tüm veri sorgulama komutları ortak çıktı seçeneklerini destekler:
-- `-f, --format`: Çıktı biçimi (`table`, `json`, `csv`, `ndjson`; varsayılan: `table`)
-- `--compact`: JSON çıktısını tek satır sıkıştırılmış biçimde yazdırır
-- `--timeout`: İstek zaman aşımı süresi (saniye)
-
----
-
-## Komutlar
-
-### 1. `izmir-data get <dataset_id>`
-
-Belirli bir belediye CBS veya REST veri setini çeker ve terminalde tablo, JSON, CSV veya NDJSON olarak görüntüler.
-
-```bash
+izmir-data get nobetcieczaneler
 izmir-data get cbs/afetaciltoplanmaalani
-izmir-data get cbs/plajlar --format json --compact
-izmir-data get cbs/hastaneler --format csv
+izmir-data get cbs/hastaneler --format csv > hastaneler.csv
 ```
 
-*Not: Tablo modunda terminal okunabilirliğini korumak için ilk 6 sütun gösterilir. Ek sütunlar tablo altında listelenir.*
+Tablo görünümü ilk 6 sütunu gösterir, kalanların adlarını tablonun altında listeler. Bütün alanlar için `json`, `csv` veya `ndjson` kullanın.
 
----
+`ibb/` dışındaki servislere (İZSU, İZBAN, Metro, BİSİM) CLI ile değil, [Python istemcisiyle](CLIENT.md) erişilir. CBS katmanlarının yolları [CBS şartnamesinde](specs/CBS.md) listelenir.
 
-### 2. `izmir-data search <query>`
+## search
 
-`acikveri.bizizmir.com` portalındaki 260'tan fazla veri setinde başlık, etiket, kurum ve açıklama araması yapar.
+Katalogdaki veri setlerinde başlık, etiket ve açıklama araması yapar.
 
 ```bash
-izmir-data search <query> [--limit <sayi>] [--offset <sayi>] [--fq <ifade>] [--organization <slug>] [--tag <etiket>] [--sort <ifade>] [--format table|json|csv|ndjson]
+izmir-data search otopark --limit 5
+izmir-data search otobüs --organization eshot --sort "metadata_modified desc"
+izmir-data search hat --tag otobüs --format csv
 ```
 
-**Örnekler:**
-```bash
-izmir-data search tuvalet --limit 5
-izmir-data search otopark --organization ulasim --sort "metadata_modified desc" --format json
-izmir-data search eshot --tag ulasim --format csv
-```
+| Seçenek | Açıklama |
+| --- | --- |
+| `--limit`, `-l` | Gösterilecek sonuç sayısı (varsayılan `10`) |
+| `--offset` | Başlangıç sırası |
+| `--organization` | Yayıncı kurumun slug değeri, örneğin `eshot`, `izsu`, `izelman-a-s` |
+| `--tag` | Etiket; Türkçe karakterleriyle birebir yazılır |
+| `--fq` | Ham CKAN filtre ifadesi; birden çok kez verilebilir |
+| `--sort` | CKAN sıralama ifadesi |
 
----
+Kurum slug değerlerini `client.ckan.list_organizations()` döndürür.
 
-### 3. `izmir-data inspect <dataset>`
+## inspect
 
-Bir CKAN veri setinin üst verilerini, kaynaklarını ve sorgulanabilir Datastore alan şemasını inceler.
+Bir veri setinin kaynaklarını ve sorgulanabilir alanlarını gösterir. `datastore` ve `stats` için gereken kaynak kimliğini buradan alırsınız.
 
 ```bash
 izmir-data inspect akilli-tuvaletler
-izmir-data inspect akilli-tuvaletler --format json
 ```
 
----
+## datastore
 
-### 4. `izmir-data datastore <resource_id>`
-
-Belirli bir CKAN Datastore kaynağının (resource UUID) kayıtlarını filtreler, sıralar ve seçilen biçimde listeler.
+Bir CKAN Datastore kaynağının kayıtlarını filtreler, sıralar ve listeler.
 
 ```bash
-izmir-data datastore <resource_id> [--limit <sayi>] [--offset <sayi>] [--query <metin>] [--filter alan=deger] [--fields a,b] [--sort "alan asc"] [--format table|json|csv|ndjson]
+izmir-data datastore d87de3c1-9bc0-4a8c-842a-90cd2a30d03a \
+  --filter ILCE=KONAK \
+  --fields TESIS_ADI,ILCE,MAHALLE \
+  --sort "MAHALLE asc"
 ```
 
-**Örnekler:**
+```text
+Toplam kayıt: 3 (Gösterilen: 3)
+
+┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━┳━━━━━━━━━━━┓
+┃ TESIS_ADI                          ┃ ILCE  ┃ MAHALLE   ┃
+┡━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━╇━━━━━━━━━━━┩
+│ AKILLI WC-HAVA KOMUTANLIĞI KARŞISI │ KONAK │ GÖZTEPE   │
+├────────────────────────────────────┼───────┼───────────┤
+│ AKILLI WC-ALSANCAK LİMAN YANI      │ KONAK │ UMURBEY   │
+├────────────────────────────────────┼───────┼───────────┤
+│ AKILLI WC-KONAK VİYADÜK            │ KONAK │ YEŞİLTEPE │
+└────────────────────────────────────┴───────┴───────────┘
+```
+
+| Seçenek | Açıklama |
+| --- | --- |
+| `--limit`, `-l` | Kayıt sayısı (varsayılan `10`) |
+| `--offset` | Başlangıç sırası |
+| `--query`, `-q` | Tam metin araması |
+| `--filter` | `ALAN=DEĞER`; birden çok kez verilebilir |
+| `--fields` | Virgülle ayrılmış alan adları |
+| `--sort` | Sıralama ifadesi, örneğin `"ILCE asc"` |
+
+Kaynakta bulunmayan bir alan adı verirseniz portal `409` döndürür. Alan adlarını önce `inspect --format json` ile kontrol edin.
+
+## stats
+
+Kaynağın toplam kayıt sayısını ve alanlarını özetler. `--by` verilirse o alandaki değer dağılımını da sayar.
+
 ```bash
-izmir-data datastore d87de3c1-9bc0-4a8c-842a-90cd2a30d03a --limit 5
-izmir-data datastore d87de3c1-9bc0-4a8c-842a-90cd2a30d03a --filter ILCE=KONAK --fields ILCE,ADI --format ndjson
+izmir-data stats d87de3c1-9bc0-4a8c-842a-90cd2a30d03a --by ILCE
 ```
 
----
+Dağılım, `--limit` kadar kayıtlık örneklemden hesaplanır; örneklem büyüklüğü çıktıda yazar.
 
-### 5. `izmir-data stats <resource_id>`
+## health
 
-Bir CKAN Datastore kaynağının toplam kayıt sayısını, alan listesini ve isteğe bağlı olarak `--by` alanına göre değer dağılımını özetler.
-
-```bash
-izmir-data stats d87de3c1-9bc0-4a8c-842a-90cd2a30d03a --by ILCE --limit 1000
-izmir-data stats d87de3c1-9bc0-4a8c-842a-90cd2a30d03a --by ILCE --format json
-```
-
----
-
-### 6. `izmir-data health`
-
-Belediye OpenAPI ve CKAN uç noktalarının erişilebilirliğini, yanıt gecikmesini ve şema kaymasını kontrol eder. Genel durum `unhealthy` olduğunda `1` çıkış kodu döner.
+Belediye servislerinin erişilebilirliğini, gecikmesini ve beklenen alanların hâlâ dönüp dönmediğini denetler. Genel durum `unhealthy` olduğunda çıkış kodu `1` olur.
 
 ```bash
 izmir-data health
 izmir-data health --format json --timeout 10
 ```
 
----
+## completion
 
-### 7. `izmir-data completion <shell>`
-
-`bash`, `zsh` veya `fish` için kabuk otomatik tamamlama betiği üretir.
+`bash`, `zsh` veya `fish` için otomatik tamamlama betiği üretir.
 
 ```bash
-izmir-data completion zsh
-izmir-data completion bash
-izmir-data completion fish
+izmir-data completion zsh > ~/.zfunc/_izmir-data
+```
+
+## Boru hatlarında kullanım
+
+`csv`, `json` ve `ndjson` çıktıları başlık paneli içermez, doğrudan başka bir araca aktarılabilir:
+
+```bash
+# Karşıyaka'daki nöbetçi eczaneler ("KARŞIYAKA 1", "KARŞIYAKA 2" gibi bölgeler)
+izmir-data get nobetcieczaneler --format ndjson | jq -r 'select(.Bolge | startswith("KARŞIYAKA")) | .Adi'
+
+# İlçelere göre plaj sayısı
+izmir-data get cbs/plajlar --format ndjson | jq -r .ILCE | sort | uniq -c | sort -rn
 ```

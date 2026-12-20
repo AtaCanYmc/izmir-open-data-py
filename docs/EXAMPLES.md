@@ -1,42 +1,41 @@
-# Kod Örnekleri Kılavuzu (Examples Guide)
+# Örnekler
 
-Bu rehber, `examples/` dizini altında bulunan çalıştırılabilir Python betiklerinin işlevlerini ve çalıştırma komutlarını açıklar.
+`examples/` dizinindeki betikler canlı servislere bağlanır, API anahtarı istemez.
 
-## Örnek Dosyalar Listesi
+```bash
+git clone https://github.com/AtaCanYmc/izmir-open-data-py.git
+cd izmir-open-data-py
+uv sync
+```
 
-| Dosya | Açıklama | Çalıştırma |
+| Dosya | Ne gösterir? | Çalıştırma |
 | --- | --- | --- |
-| `examples/ckan_example.py` | CKAN portalı arama, akıllı tuvaletler, itfaiye ve İZUM seyahat süreleri sorguları. | `python examples/ckan_example.py` |
-| `examples/scraper_example.py` | HTML içerik çözümleme ve web kazıma entegrasyonu. | `python examples/scraper_example.py` |
-| `examples/mcp_example.py` | FastMCP istemci bağlantısı ve tool çalıştırma örneği. | `python examples/mcp_example.py` |
-| `examples/cli_example.sh` | Terminal CLI arayüzünün bash üzerinden toplu test senaryoları. | `bash examples/cli_example.sh` |
+| [`ckan_example.py`](../examples/ckan_example.py) | Katalog araması, akıllı tuvaletler, itfaiye ve ana arter hızları | `uv run python examples/ckan_example.py` |
+| [`scraper_example.py`](../examples/scraper_example.py) | Eczane listesini çekip ham yanıtı inceleme | `uv run python examples/scraper_example.py` |
+| [`cli_example.sh`](../examples/cli_example.sh) | `izmir-data` komutlarının art arda kullanımı | `uv run bash examples/cli_example.sh` |
+| [`mcp_example.py`](../examples/mcp_example.py) | MCP sunucusuna özel araç ekleme | `uv run python examples/mcp_example.py` |
 
----
+`mcp_example.py` bir sunucu başlatır ve MCP istemcisinin bağlanmasını bekler; terminalde durması normaldir.
 
-## Örnekleri Çalıştırma
+## İlçelere göre meydan sayısı
 
-Tüm örnekleri çalıştırmadan önce bağımlılıkları yükleyin:
+```python
+import asyncio
 
-```bash
-uv pip install -e ".[dev]"
+from izmir_open_data import IzmirClient, to_dataframe
+
+
+async def main():
+    async with IzmirClient() as client:
+        meydanlar = await client.cografi.get_meydanlar_list()
+        print(to_dataframe(meydanlar)["ILCE"].value_counts())
+
+
+asyncio.run(main())
 ```
 
-### 1. CKAN ve Yeni Modüller Örneği
+`to_dataframe` için `[data]` eklentisi gerekir: `pip install "izmir-open-data-py[data]"`.
 
-```bash
-python examples/ckan_example.py
-```
+## ESHOT duraklarından İzmir haritası
 
-Bu betik sırasıyla şu adımları icra eder:
-1. `client.ckan.search_packages("tuvalet", rows=3)` çağrısıyla portalda arama yapar.
-2. `client.tuvalet.get_akilli_tuvaletler(filters={"ILCE": "KONAK"})` ile Konak ilçesindeki tuvaletleri listeler.
-3. `client.itfaiye.get_gruplar()` ile itfaiye istasyonlarını çeker.
-4. `client.izum.get_ana_arter_hiz_ve_sure(limit=2)` ile ana arter hız ve süre verilerini ekrana basar.
-
-### 2. CLI Komut Örnekleri (Bash)
-
-```bash
-bash examples/cli_example.sh
-```
-
-Terminal üzerinde Rich formatında tablo çıktılarını doğrulamak için kullanılır.
+Proje sitesindeki harita, [`scripts/build_map.py`](../scripts/build_map.py) ile doğrudan ESHOT, Metro ve İZBAN verisinden çizilir.
