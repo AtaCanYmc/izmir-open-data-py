@@ -1,6 +1,6 @@
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
 from izmir_open_data.endpoints.base import BaseEndpoint
 
@@ -35,10 +35,14 @@ class IzbanDurakMesafesi(BaseModel):
     İstasyonlar arası mesafe bilgilerini içerir
     """
 
+    model_config = ConfigDict(populate_by_name=True)
+
     istasyon_id: int | str = Field(alias="ISTASYON_ID", description="İstasyon ID'si")
     istasyon_adi: str = Field(alias="ISTASYON_ADI", description="İstasyon adı")
     istasyon_sirasi: int | str = Field(
-        alias="ISTAYON_SIRASI", description="Hat üzerindeki istasyon sırası"
+        alias="ISTASYON_SIRASI",
+        validation_alias=AliasChoices("ISTASYON_SIRASI", "ISTAYON_SIRASI"),
+        description="Hat üzerindeki istasyon sırası",
     )
     mesafe: float | str = Field(
         alias="MESAFE", description="Bir önceki istasyona olan mesafe (metre cinsinden)"
