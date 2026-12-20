@@ -2,6 +2,8 @@ import math
 import re
 from typing import Any
 
+from izmir_open_data.core.dataframes import normalize_records
+
 _STRICT_COORD_RE = re.compile(r"^[+-]?(?:\d+\.?\d*|\.\d+)$")
 
 
@@ -30,6 +32,8 @@ def _parse_coordinate(val: Any) -> float | None:
 
 def extract_coordinates(item: Any) -> tuple[float, float] | None:
     """Extract coordinates from municipal data and return (longitude, latitude) [lon, lat]."""
+    if hasattr(item, "model_dump"):
+        item = item.model_dump()
     if not isinstance(item, dict):
         return None
 
@@ -74,6 +78,8 @@ def extract_coordinates(item: Any) -> tuple[float, float] | None:
 
 def to_geojson_feature(item: Any) -> dict[str, Any] | None:
     """Convert a single record into a GeoJSON Feature."""
+    if hasattr(item, "model_dump"):
+        item = item.model_dump()
     coords = extract_coordinates(item)
     if not coords:
         return None
@@ -103,20 +109,9 @@ def to_geojson_feature(item: Any) -> dict[str, Any] | None:
 
 
 def to_geojson(data: Any) -> dict[str, Any]:
-    """Convert municipal data list or wrapper into a standard GeoJSON FeatureCollection."""
-    items: list[Any] = []
-    if isinstance(data, list):
-        items = data
-    elif isinstance(data, dict):
-        if isinstance(data.get("onemliyer"), list):
-            items = data["onemliyer"]
-        elif isinstance(data.get("records"), list):
-            items = data["records"]
-        elif isinstance(data.get("kayitlar"), list):
-            items = data["kayitlar"]
-
+    """Convert municipal records (raw or typed) into a standard GeoJSON FeatureCollection."""
     features = []
-    for item in items:
+    for item in normalize_records(data):
         feat = to_geojson_feature(item)
         if feat is not None:
             features.append(feat)
