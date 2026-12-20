@@ -126,6 +126,7 @@ Pandas, Polars ve Parquet için `pip install "izmir-open-data-py[data]"` kullan�
 | [Uç nokta kataloğu](docs/ENDPOINTS.md) | Bütün modüller ve metotlar |
 | [Örnekler](docs/EXAMPLES.md) | Çalıştırılabilir betikler |
 | [Servis şartnameleri](docs/specs/README.md) | Belediyenin web servis belgelerinin dökümü |
+| [Mühendislik kavramları (EN)](docs/concepts/README.md) | Mimari, ağ güvenliği (SSRF/DNS), giriş/çıkış güvenliği |
 
 <details>
 <summary>Sistem mimarisi</summary>

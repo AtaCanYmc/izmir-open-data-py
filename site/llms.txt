@@ -30,6 +30,7 @@ asyncio.run(main())
 - [Terminal aracı](https://atacanymc.com.tr/izmir-open-data-py/CLI.html): `izmir-data` komutları ve seçenekleri
 - [MCP sunucusu](https://atacanymc.com.tr/izmir-open-data-py/MCP.html): kurulum, araçlar ve sınırlar
 - [Uç nokta kataloğu](https://atacanymc.com.tr/izmir-open-data-py/ENDPOINTS.html): bütün modüller ve metotlar
+- [Engineering concepts](https://atacanymc.com.tr/izmir-open-data-py/concepts/index.html): architecture, network security (SSRF, DNS rebinding, redirects, auth isolation), input/output safety, resilience & streaming, schemas & validation, and geospatial & columnar storage
 
 ## Optional
 

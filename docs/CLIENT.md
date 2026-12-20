@@ -1,6 +1,6 @@
 # Python istemcisi: IzmirClient
 
-`IzmirClient`, belediyenin REST, CSV ve CKAN servislerini tek bir asenkron arayüzde toplar. `IzmirAPI` aynı sınıfın takma adıdır. HTTP katmanı `httpx` kullanır.
+`IzmirClient`, belediyenin REST, CSV ve CKAN servislerini tek bir asenkron arayüzde toplar. `IzmirAPI` aynı sınıfın takma adıdır. HTTP katmanı `httpx` kullanır. İç mimari, güvenlik mekanizmaları ve tasarım kararları için [Engineering Concepts](concepts/README.md) ([Client Architecture & Async Lifecycle](concepts/01-architecture-and-lifecycle.md)) bölümüne bakın.
 
 ## Temel kullanım
 
@@ -51,11 +51,11 @@ print(eczaneler[0].Adi)
 
 Ham CBS yanıtları kayıtları `onemliyer` anahtarı altında döndürür. `to_geojson()`, `to_dataframe()` ve `to_polars()` hem bu sarmalayıcıyı hem de Pydantic nesnelerini kendileri açar.
 
-Katman yolları [CBS şartnamesinde](specs/CBS.md) listelenir.
+Katman yolları [CBS şartnamesinde](specs/CBS.md) listelenir. Model takma adları, isteğe bağlı doğrulama ve şema dayanıklılığı için bkz. [Schemas & validation](concepts/05-schemas-and-validation.md).
 
 ## Önbellek
 
-Aynı isteğin tekrar ağa çıkmasını önler. Kayıtlar TTL dolunca düşer; kapasite aşılırsa en eski kayıt çıkarılır.
+Aynı isteğin tekrar ağa çıkmasını önler. Kayıtlar TTL dolunca düşer; kapasite aşılırsa en eski kayıt çıkarılır. Önbellek, yeniden deneme ve akış mimarisi için bkz. [Resilience & streaming](concepts/04-resilience-and-streaming.md).
 
 ```python
 from izmir_open_data import IzmirClient, MemoryCache
@@ -114,7 +114,7 @@ all_records = await query.fetch_all(batch_size=100, max_records=500)
 
 ## GeoJSON
 
-Belediyenin farklı koordinat formatlarını (CBS `BOYLAM`/`ENLEM`, Yazılım Şube `LokasyonX`/`LokasyonY`) standart RFC 7946 GeoJSON formatına dönüştürür:
+Belediyenin farklı koordinat formatlarını (CBS `BOYLAM`/`ENLEM`, Yazılım Şube `LokasyonX`/`LokasyonY`) standart RFC 7946 GeoJSON formatına dönüştürür. Koordinat eksenleri, WKB ve GeoParquet ayrıntıları için bkz. [Geospatial & columnar](concepts/06-geospatial-and-columnar.md).
 
 ```python
 from izmir_open_data import to_geojson, extract_coordinates

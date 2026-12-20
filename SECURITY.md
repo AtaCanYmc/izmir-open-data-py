@@ -18,6 +18,8 @@ Aşağıdaki tabloda güvenlik güncellemelerini aktif olarak alan sürümler be
 - **Köken Bazlı Yetkilendirme:** `api_key` ile gönderilen `Authorization: Bearer` başlığı yalnızca `base_url` kökenine eklenir ve farklı kökene yönlendirmede temizlenir.
 - **Yol ve CSV Formül Koruması:** Çift kodlanmış veya ters eğik çizgili path traversal girişimleri, geçersiz CKAN aksiyonları ve uç nokta segment enjeksiyonları engellenir; CLI CSV çıktısında formül enjeksiyonu (`=`, `+`, `-`, `@`) etkisizleştirilir.
 
+Bu mekanizmaların teknik ayrıntıları, tasarım gerekçeleri ve bilinen sınırları için [Network Security & SSRF](docs/concepts/02-network-security-and-ssrf.md) ve [Input & Output Safety](docs/concepts/03-input-and-output-safety.md) belgelerine bakın.
+
 ## Güvenlik Açığı Bildirimi
 
 Bir güvenlik açığı tespit ettiyseniz lütfen bunu herkese açık GitHub Issue olarak bildirmeyin.
