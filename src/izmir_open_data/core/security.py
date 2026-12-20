@@ -11,6 +11,7 @@ from collections.abc import Iterable
 from typing import Any
 
 import httpcore
+import httpx
 
 DEFAULT_ALLOWED_CSV_HOSTS: frozenset[str] = frozenset(
     {
@@ -34,13 +35,14 @@ _BLOCKED_HOSTNAMES: frozenset[str] = frozenset(
 )
 _BLOCKED_HOST_SUFFIXES: tuple[str, ...] = (".localhost", ".local", ".internal")
 _OBFUSCATED_IPV4_RE = re.compile(
-    r"^(?:0x[0-9a-f]+|0[0-7]+|\d+)(?:\.(?:0x[0-9a-f]+|0[0-7]+|\d+)){0,3}$"
+    r"^(?:0x[0-9a-f]+|0[0-7]+|\d+)(?:\.(?:0x[0-9a-f]+|0[0-7]+|\d+)){0,3}\Z"
 )
 _SCHEME_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
-_CKAN_ACTION_RE = re.compile(r"^[a-zA-Z0-9_-]+$")
-_SAFE_SEGMENT_RE = re.compile(r"^[a-zA-Z0-9._-]+$")
-_ESHOT_HAT_NO_RE = re.compile(r"^[a-zA-Z0-9_-]+$")
-_PURE_NEGATIVE_NUMBER_RE = re.compile(r"^-\d+(?:\.\d+)?$")
+_CKAN_ACTION_RE = re.compile(r"^[a-zA-Z0-9_-]+\Z")
+_SAFE_SEGMENT_RE = re.compile(r"^[a-zA-Z0-9._-]+\Z")
+_ESHOT_HAT_NO_RE = re.compile(r"^[a-zA-Z0-9_-]+\Z")
+_PURE_NEGATIVE_NUMBER_RE = re.compile(r"^-\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\Z")
+_FORMULA_TRIGGER_CHARS = frozenset({"=", "+", "-", "@"})
 
 
 def _has_control_chars(value: str) -> bool:
@@ -48,8 +50,18 @@ def _has_control_chars(value: str) -> bool:
 
 
 def normalize_hostname(hostname: str) -> str:
-    """Normalize a hostname for allowlist and origin comparisons."""
-    return hostname.strip().lower().rstrip(".")
+    """Normalize a hostname (strip brackets, canonicalize Unicode dots/IDNA, lowercase, strip trailing dot)."""
+    host = hostname.strip()
+    if host.startswith("[") and host.endswith("]"):
+        host = host[1:-1]
+    host = host.replace("\u3002", ".").replace("\uff0e", ".").replace("\uff61", ".")
+    host = host.rstrip(".")
+    if host and not host.isascii():
+        try:
+            host = host.encode("idna").decode("ascii")
+        except UnicodeError as exc:
+            raise ValueError(f"Geçersiz IDNA ana bilgisayar adı: {hostname}") from exc
+    return host.lower().rstrip(".")
 
 
 def extract_origin(url: str) -> tuple[str, str, int]:
@@ -98,6 +110,28 @@ def validate_hostname_not_private(hostname: str) -> str:
     return host
 
 
+def _validate_url_port_and_httpx_parity(
+    url: str,
+    parsed: urllib.parse.SplitResult,
+    normalized_host: str,
+) -> None:
+    if "\\" in parsed.netloc:
+        raise ValueError(f"URL ana bilgisayarında ters eğik çizgi kullanılamaz: {url}")
+    try:
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError(f"Geçersiz URL port numarası: {url}") from exc
+    if port is not None and not (1 <= port <= 65535):
+        raise ValueError(f"Geçersiz URL port numarası: {port}")
+
+    try:
+        hx_url = httpx.URL(url)
+    except (httpx.InvalidURL, ValueError) as exc:
+        raise ValueError(f"Geçersiz URL biçimi: {url}") from exc
+    if normalize_hostname(hx_url.host) != normalized_host:
+        raise ValueError(f"Tutarsız URL ana bilgisayarı: {url}")
+
+
 def validate_base_url(url: str, name: str = "base_url") -> str:
     """Validate that a configured base URL uses HTTP or HTTPS with a hostname."""
     if not isinstance(url, str) or not url.strip() or _has_control_chars(url):
@@ -109,6 +143,8 @@ def validate_base_url(url: str, name: str = "base_url") -> str:
         raise ValueError(
             f"{name} içerisinde kullanıcı bilgisi (userinfo) kullanılamaz."
         )
+    host = normalize_hostname(parsed.hostname)
+    _validate_url_port_and_httpx_parity(url, parsed, host)
     return url
 
 
@@ -130,6 +166,7 @@ def validate_external_url(
         raise ValueError(f"Geçersiz URL ana bilgisayarı: {url}")
 
     host = validate_hostname_not_private(parsed.hostname)
+    _validate_url_port_and_httpx_parity(url, parsed, host)
 
     if allowed_hosts is not None:
         normalized_allowed = {
@@ -154,7 +191,12 @@ async def resolve_and_validate_host(hostname: str, port: int) -> list[str]:
         pass
 
     loop = asyncio.get_running_loop()
-    infos = await loop.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    try:
+        infos = await loop.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except OSError as exc:
+        raise httpcore.ConnectError(
+            f"DNS çözünürlüğü başarısız ({host}): {exc}"
+        ) from exc
     resolved: list[str] = []
     seen: set[str] = set()
     for info in infos:
@@ -171,7 +213,7 @@ async def resolve_and_validate_host(hostname: str, port: int) -> list[str]:
         resolved.append(ip_str)
 
     if not resolved:
-        raise ValueError(f"Ana bilgisayar çözümlenemedi: {hostname}")
+        raise httpcore.ConnectError(f"Ana bilgisayar çözümlenemedi: {hostname}")
     return resolved
 
 
@@ -190,7 +232,7 @@ class SafeNetworkBackend(httpcore.AsyncNetworkBackend):
         socket_options: Iterable[Any] | None = None,
     ) -> httpcore.AsyncNetworkStream:
         validated_ips = await resolve_and_validate_host(host, port)
-        last_exc: OSError | None = None
+        last_exc: Exception | None = None
         for ip_str in validated_ips:
             try:
                 return await self._inner.connect_tcp(
@@ -200,11 +242,11 @@ class SafeNetworkBackend(httpcore.AsyncNetworkBackend):
                     local_address=local_address,
                     socket_options=socket_options,
                 )
-            except OSError as exc:
+            except (httpcore.ConnectError, httpcore.ConnectTimeout, OSError) as exc:
                 last_exc = exc
         if last_exc is not None:
             raise last_exc
-        raise ValueError(f"Ana bilgisayar bağlantısı kurulamadı: {host}")
+        raise httpcore.ConnectError(f"Ana bilgisayar bağlantısı kurulamadı: {host}")
 
     async def connect_unix_socket(
         self,
@@ -216,6 +258,22 @@ class SafeNetworkBackend(httpcore.AsyncNetworkBackend):
 
     async def sleep(self, seconds: float) -> None:
         await self._inner.sleep(seconds)
+
+
+def create_safe_transport() -> httpx.AsyncHTTPTransport:
+    """Create an httpx AsyncHTTPTransport with fail-closed SafeNetworkBackend DNS-rebinding pinning."""
+    transport = httpx.AsyncHTTPTransport(trust_env=True)
+    # ponytail: relies on httpx AsyncHTTPTransport._pool._network_backend; switch to public arg if httpx exposes one.
+    pool = getattr(transport, "_pool", None)
+    backend = getattr(pool, "_network_backend", None)
+    if not isinstance(pool, httpcore.AsyncConnectionPool) or not isinstance(
+        backend, httpcore.AsyncNetworkBackend
+    ):
+        raise RuntimeError(
+            "Unsupported httpx/httpcore transport internals: cannot install SafeNetworkBackend."
+        )
+    pool._network_backend = SafeNetworkBackend(backend)
+    return transport
 
 
 def decode_iteratively(value: str, max_rounds: int = 10) -> str:
@@ -299,9 +357,17 @@ def sanitize_csv_cell(value: str) -> str:
         return ""
     if _PURE_NEGATIVE_NUMBER_RE.fullmatch(value):
         return value
-    stripped = value.lstrip(" \t\r\n")
-    if value[0] in ("=", "+", "-", "@", "\t", "\r", "\n") or (
-        stripped and stripped[0] in ("=", "+", "-", "@")
+    first = value[0]
+    if first in _FORMULA_TRIGGER_CHARS or ord(first) < 32 or ord(first) == 127:
+        return f"'{value}"
+    idx = 0
+    while idx < len(value) and (
+        value[idx].isspace()
+        or value[idx] == "\ufeff"
+        or ord(value[idx]) < 32
+        or ord(value[idx]) == 127
     ):
+        idx += 1
+    if idx < len(value) and value[idx] in _FORMULA_TRIGGER_CHARS:
         return f"'{value}"
     return value

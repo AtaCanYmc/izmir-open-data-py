@@ -180,7 +180,7 @@ to_geoparquet(parklar, "meydanlar.geoparquet")
 
 ## Çevrimdışı test
 
-Ağ erişimi gerektirmeden birim testleri koşturmak veya air-gapped ortamlarda çalışmak için:
+Ağ erişimi gerektirmeden birim testleri koşturmak veya air-gapped ortamlarda çalışmak için `MockIzmirClient` veya `respx` kullanın (`IzmirClient`, SSRF koruması gereği gerçek `localhost`/özel IP TCP bağlantılarını engeller; `MockIzmirClient` ve `respx` üretim varsayılanlarını zayıflatmadan çevrimdışı test sağlar):
 
 ```python
 from izmir_open_data import MockIzmirClient, get_fixture

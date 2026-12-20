@@ -10,7 +10,7 @@ from pydantic import BaseModel
 
 from izmir_open_data.core.csv_utils import parse_csv_records
 from izmir_open_data.core.exceptions import APIError
-from izmir_open_data.core.security import validate_eshot_hat_no
+from izmir_open_data.core.security import create_safe_transport, validate_eshot_hat_no
 from izmir_open_data.core.types import DefaultOnemliYer, OnemliYerWrapper
 from izmir_open_data.endpoints.base import BaseEndpoint
 
@@ -284,7 +284,11 @@ class EshotEndpoint(BaseEndpoint):
             raise ValueError(f"Geçersiz yon değeri (0 veya 1 olmalıdır): {yon}")
         url = f"https://www.eshot.gov.tr/tr/UlasimSaatleri/{safe_hat_no}/288"
         try:
-            async with httpx.AsyncClient() as client:
+            async with httpx.AsyncClient(
+                transport=create_safe_transport(),
+                follow_redirects=False,
+                trust_env=False,
+            ) as client:
                 response = await client.post(
                     url,
                     headers={

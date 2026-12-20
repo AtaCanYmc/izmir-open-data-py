@@ -2,12 +2,25 @@ import asyncio
 import socket
 from unittest.mock import AsyncMock
 
+import httpcore
+import httpx
 import pytest
 import respx
 from httpx import Response
 
-from izmir_open_data import APIError, IzmirClient, stream_csv_rows
-from izmir_open_data.core.security import SafeNetworkBackend, resolve_and_validate_host
+from izmir_open_data import (
+    APIError,
+    IzmirAPI,
+    IzmirClient,
+    MockIzmirClient,
+    NetworkError,
+    stream_csv_rows,
+)
+from izmir_open_data.core.security import (
+    SafeNetworkBackend,
+    create_safe_transport,
+    resolve_and_validate_host,
+)
 from izmir_open_data.mcp import call_endpoint, get_dataset
 
 
@@ -356,3 +369,259 @@ async def test_endpoint_segment_and_query_injection_blocked():
             await client.vapur.get_hareket_saatleri("1/2?x=1", "2", 1)
         with pytest.raises(ValueError):
             await client.vapur.get_hareket_saatleri_by_hat("../x", 1)
+
+
+@pytest.mark.asyncio
+async def test_real_transport_boundary_dns_rebinding_and_gaierror(monkeypatch):
+    """Exercise real IzmirClient -> httpx -> httpcore -> SafeNetworkBackend boundary (no respx)."""
+    loop = asyncio.get_running_loop()
+
+    async def _return_loopback(host, port, *args, **kwargs):
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", port))]
+
+    async def _return_dual_rebind(host, port, *args, **kwargs):
+        return [
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", port)),
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("169.254.169.254", port)),
+        ]
+
+    async def _raise_gaierror(host, port, *args, **kwargs):
+        raise socket.gaierror(socket.EAI_NONAME, "Name or service not known")
+
+    async with IzmirClient() as client:
+        monkeypatch.setattr(loop, "getaddrinfo", _return_loopback)
+        with pytest.raises(ValueError, match="DNS"):
+            await client.get("ibb/test")
+
+        monkeypatch.setattr(loop, "getaddrinfo", _return_dual_rebind)
+        with pytest.raises(ValueError, match="DNS"):
+            await client.get("ibb/test")
+
+        monkeypatch.setattr(loop, "getaddrinfo", _raise_gaierror)
+        with pytest.raises(NetworkError):
+            await client.get("ibb/test")
+
+
+@pytest.mark.asyncio
+async def test_safe_network_backend_multi_record_failover(monkeypatch):
+    loop = asyncio.get_running_loop()
+
+    async def _dual_stack(host, port, *args, **kwargs):
+        return [
+            (
+                socket.AF_INET6,
+                socket.SOCK_STREAM,
+                6,
+                "",
+                ("2606:2800:220:1:248:1893:25c8:1946", port),
+            ),
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", port)),
+        ]
+
+    monkeypatch.setattr(loop, "getaddrinfo", _dual_stack)
+    inner = AsyncMock()
+    inner.connect_tcp = AsyncMock(
+        side_effect=[httpcore.ConnectError("IPv6 unreachable"), "ipv4-stream-ok"]
+    )
+    backend = SafeNetworkBackend(inner)
+    result = await backend.connect_tcp("dualstack.example", 443, timeout=5.0)
+    assert result == "ipv4-stream-ok"
+    assert inner.connect_tcp.await_count == 2
+    assert inner.connect_tcp.await_args_list[0].args[0] == (
+        "2606:2800:220:1:248:1893:25c8:1946"
+    )
+    assert inner.connect_tcp.await_args_list[1].args[0] == "93.184.216.34"
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_multihop_redirect_permanently_strips_sensitive_headers():
+    hop0 = respx.get("https://openapi.izmir.bel.tr/api/step0").mock(
+        return_value=Response(
+            302, headers={"Location": "https://acikveri.bizizmir.com/step1"}
+        )
+    )
+    hop1 = respx.get("https://acikveri.bizizmir.com/step1").mock(
+        return_value=Response(
+            302, headers={"Location": "https://acikveri.bizizmir.com/step2"}
+        )
+    )
+    hop2 = respx.get("https://acikveri.bizizmir.com/step2").mock(
+        return_value=Response(200, json={"done": True})
+    )
+    downgrade_start = respx.get("https://openapi.izmir.bel.tr/api/down").mock(
+        return_value=Response(
+            302, headers={"Location": "http://openapi.izmir.bel.tr/api/down-http"}
+        )
+    )
+    downgrade_end = respx.get("http://openapi.izmir.bel.tr/api/down-http").mock(
+        return_value=Response(200, json={"ok": True})
+    )
+    port_start = respx.get("https://openapi.izmir.bel.tr/api/port").mock(
+        return_value=Response(
+            302, headers={"Location": "https://openapi.izmir.bel.tr:8443/api/port2"}
+        )
+    )
+    port_end = respx.get("https://openapi.izmir.bel.tr:8443/api/port2").mock(
+        return_value=Response(200, json={"ok": True})
+    )
+    respx.get("https://acikveri.bizizmir.com/stream-loop.csv").mock(
+        return_value=Response(
+            302,
+            headers={"Location": "https://acikveri.bizizmir.com/stream-loop.csv"},
+        )
+    )
+
+    async with IzmirClient(api_key="client-token") as client:
+        res = await client.fetch_raw(
+            "https://openapi.izmir.bel.tr/api/step0",
+            headers={
+                "Authorization": "Bearer caller-secret",
+                "Cookie": "sid=abc",
+                "Proxy-Authorization": "Basic xyz",
+            },
+        )
+        assert res.status_code == 200
+        await client.get("down")
+        await client.get("port")
+
+        with pytest.raises(APIError, match="Too many redirects"):
+            async for _ in stream_csv_rows(
+                client, "https://acikveri.bizizmir.com/stream-loop.csv"
+            ):
+                pass
+
+    assert hop0.calls[0].request.headers.get("authorization") == "Bearer caller-secret"
+    assert hop0.calls[0].request.headers.get("cookie") == "sid=abc"
+    for hop in (hop1, hop2):
+        hdrs = hop.calls[0].request.headers
+        assert "authorization" not in hdrs
+        assert "cookie" not in hdrs
+        assert "proxy-authorization" not in hdrs
+
+    assert (
+        downgrade_start.calls[0].request.headers.get("authorization")
+        == "Bearer client-token"
+    )
+    assert "authorization" not in downgrade_end.calls[0].request.headers
+    assert (
+        port_start.calls[0].request.headers.get("authorization")
+        == "Bearer client-token"
+    )
+    assert "authorization" not in port_end.calls[0].request.headers
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_idna_unicode_ipv6_port_and_authority_bypasses():
+    respx.get("https://acikveri.bizizmir.com./ok.csv").mock(
+        return_value=Response(200, text="A\n1\n")
+    )
+
+    async with IzmirClient(
+        allowed_csv_hosts={"127\u30020\u30020\u30021", "[::1]", "acikveri.bizizmir.com"}
+    ) as client:
+        for bad_url in (
+            "https://127\u30020\u30020\u30021/a.csv",
+            "http://localhost\u3002/a.csv",
+            "http://[::1]/a.csv",
+            "http://[fe80::1%25en0]/a.csv",
+            "http://[2002:7f00:0001::1]/a.csv",
+            "https://acikveri.bizizmir.com:0/a.csv",
+            "https://acikveri.bizizmir.com:99999/a.csv",
+            "https://acikveri.bizizmir.com:abc/a.csv",
+            "https://evil.example\\@acikveri.bizizmir.com/a.csv",
+        ):
+            with pytest.raises(ValueError):
+                await client.get_csv(bad_url)
+
+        # Trailing root dot on an allowed municipal host is normalized and accepted
+        rows = await client.get_csv("https://acikveri.bizizmir.com./ok.csv")
+        assert rows == [{"A": 1}]
+
+
+@pytest.mark.asyncio
+async def test_backward_compatibility_public_api_and_mock_client():
+    assert IzmirAPI is IzmirClient
+    async with MockIzmirClient() as mock_client:
+        rows = await mock_client.get_csv("https://openfiles.izmir.bel.tr/eshot.csv")
+        assert len(rows) > 0
+        rows_override = await mock_client.get_csv(
+            "https://mirror.example/custom.csv",
+            allowed_csv_hosts={"mirror.example"},
+        )
+        assert rows_override == [{"col1": "val1", "col2": "val2"}]
+
+
+def test_create_safe_transport_fails_closed_on_incompatible_internals(monkeypatch):
+    class _NoPoolTransport:
+        def __init__(self, *args, **kwargs):
+            pass
+
+    class _BadBackendTransport:
+        def __init__(self, *args, **kwargs):
+            self._pool = httpcore.AsyncConnectionPool()
+            self._pool._network_backend = None  # type: ignore[assignment]
+
+    monkeypatch.setattr(httpx, "AsyncHTTPTransport", _NoPoolTransport)
+    with pytest.raises(RuntimeError, match="SafeNetworkBackend"):
+        create_safe_transport()
+
+    monkeypatch.setattr(httpx, "AsyncHTTPTransport", _BadBackendTransport)
+    with pytest.raises(RuntimeError, match="SafeNetworkBackend"):
+        create_safe_transport()
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_redirect_header_stripping_does_not_mutate_caller_or_client_state():
+    respx.get("https://openapi.izmir.bel.tr/api/start").mock(
+        return_value=Response(
+            302, headers={"Location": "https://acikveri.bizizmir.com/dest"}
+        )
+    )
+    dest = respx.get("https://acikveri.bizizmir.com/dest").mock(
+        return_value=Response(200, json={"ok": True})
+    )
+    after = respx.get("https://openapi.izmir.bel.tr/api/ibb/after").mock(
+        return_value=Response(200, json={"after": True})
+    )
+
+    caller_headers = {
+        "Authorization": "Bearer caller-secret",
+        "Cookie": "sid=abc",
+        "Proxy-Authorization": "Basic xyz",
+    }
+    async with IzmirClient(api_key="client-token") as client:
+        await client.fetch_raw(
+            "https://openapi.izmir.bel.tr/api/start",
+            headers=caller_headers,
+        )
+        assert caller_headers == {
+            "Authorization": "Bearer caller-secret",
+            "Cookie": "sid=abc",
+            "Proxy-Authorization": "Basic xyz",
+        }
+        assert "authorization" not in client._client.headers
+        assert "cookie" not in client._client.headers
+        assert "proxy-authorization" not in client._client.headers
+
+        await client.get("ibb/after")
+
+    assert "authorization" not in dest.calls[0].request.headers
+    assert after.calls[0].request.headers.get("authorization") == "Bearer client-token"
+
+
+@pytest.mark.asyncio
+async def test_env_proxies_and_netrc_cannot_bypass_safe_transport(monkeypatch):
+    monkeypatch.setenv("HTTP_PROXY", "http://127.0.0.1:8888")
+    monkeypatch.setenv("HTTPS_PROXY", "http://127.0.0.1:8888")
+    monkeypatch.setenv("ALL_PROXY", "http://127.0.0.1:8888")
+
+    async with IzmirClient() as client:
+        assert client._client._mounts == {}
+        assert client._client._trust_env is False
+        assert isinstance(
+            client._client._transport._pool._network_backend,  # type: ignore[union-attr]
+            SafeNetworkBackend,
+        )

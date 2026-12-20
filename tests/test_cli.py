@@ -59,6 +59,29 @@ def test_format_csv_neutralizes_formula_injection():
     assert ",-12.5,-5" in lines[1]
 
 
+def test_format_csv_adversarial_control_bom_multiline_and_scientific():
+    out = format_csv(
+        [
+            {
+                "bom": "\ufeff=1+1",
+                "vtab": "\x0b=1+1",
+                "ff": "\x0c=1+1",
+                "nbsp": "\u00a0=1+1",
+                "leading_nl": "\n=1+1",
+                "multiline_ok": "line1\nline2",
+                "neg_sci": "-1.5e-3",
+            }
+        ]
+    )
+    assert "'\ufeff=1+1" in out
+    assert "'\x0b=1+1" in out
+    assert "'\x0c=1+1" in out
+    assert "'\u00a0=1+1" in out
+    assert "'\n=1+1" in out
+    assert '"line1\nline2"' in out
+    assert ",-1.5e-3" in out
+
+
 @respx.mock
 def test_cli_search_with_fq_and_json_format():
     route = respx.get("https://acikveri.bizizmir.com/api/3/action/package_search").mock(

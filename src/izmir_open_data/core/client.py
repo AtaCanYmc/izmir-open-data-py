@@ -2,7 +2,6 @@ import urllib.parse
 from collections.abc import Iterable
 from typing import Any
 
-import httpcore
 import httpx
 
 from izmir_open_data.core.cache import CacheProvider, MemoryCache
@@ -17,7 +16,7 @@ from izmir_open_data.core.security import (
     DEFAULT_ALLOWED_CSV_HOSTS,
     MAX_REDIRECTS,
     REDIRECT_STATUS_CODES,
-    SafeNetworkBackend,
+    create_safe_transport,
     extract_origin,
     normalize_hostname,
     validate_base_url,
@@ -102,17 +101,12 @@ class IzmirClient:
 
         headers = {"User-Agent": "izmir-open-data-py/0.4.1"}  # x-release-please-version
 
-        transport = httpx.AsyncHTTPTransport()
-        # ponytail: relies on httpx AsyncHTTPTransport._pool._network_backend; switch to public arg if httpx exposes one.
-        pool = getattr(transport, "_pool", None)
-        if isinstance(pool, httpcore.AsyncConnectionPool):
-            pool._network_backend = SafeNetworkBackend(pool._network_backend)
-
         self._client = httpx.AsyncClient(
             headers=headers,
             timeout=timeout,
-            transport=transport,
+            transport=create_safe_transport(),
             follow_redirects=False,
+            trust_env=False,
         )
         self._init_endpoints()
 
@@ -170,14 +164,8 @@ class IzmirClient:
         self,
         url: str,
         headers: dict[str, Any] | None = None,
-        *,
-        strip_auth: bool = False,
     ) -> dict[str, Any]:
         req_headers = dict(headers) if headers else {}
-        if strip_auth:
-            for key in list(req_headers.keys()):
-                if key.lower() == "authorization":
-                    del req_headers[key]
         if (
             self.api_key
             and extract_origin(url) == self._auth_origin
@@ -203,15 +191,11 @@ class IzmirClient:
         req_kwargs = dict(kwargs)
         req_kwargs.pop("follow_redirects", None)
         base_headers = dict(req_kwargs.pop("headers", None) or {})
-        prev_origin = extract_origin(current_url)
+        initial_origin = extract_origin(current_url)
 
         for redirects_followed in range(max_redirects + 1):
             current_origin = extract_origin(current_url)
-            req_headers = self._build_request_headers(
-                current_url,
-                base_headers,
-                strip_auth=(redirects_followed > 0 and current_origin != prev_origin),
-            )
+            req_headers = self._build_request_headers(current_url, base_headers)
             try:
                 response = await self._client.request(
                     current_method,
@@ -247,21 +231,31 @@ class IzmirClient:
                 redirect_allowlist = (
                     allowed_hosts
                     if allowed_hosts is not None
-                    else ({current_origin[1]} | self.allowed_csv_hosts)
+                    else ({initial_origin[1]} | DEFAULT_ALLOWED_CSV_HOSTS)
                 )
                 await response.aclose()
                 validate_external_url(next_url, allowed_hosts=redirect_allowlist)
 
-                if response.status_code == 303 and current_method.upper() not in (
-                    "GET",
-                    "HEAD",
+                next_origin = extract_origin(next_url)
+                if next_origin != current_origin or next_origin != initial_origin:
+                    for key in list(base_headers.keys()):
+                        if key.lower() in (
+                            "authorization",
+                            "proxy-authorization",
+                            "cookie",
+                        ):
+                            del base_headers[key]
+
+                if response.status_code == 303 or (
+                    response.status_code in (301, 302)
+                    and current_method.upper() == "POST"
                 ):
-                    current_method = "GET"
-                    req_kwargs.pop("content", None)
-                    req_kwargs.pop("data", None)
-                    req_kwargs.pop("json", None)
+                    if current_method.upper() not in ("GET", "HEAD"):
+                        current_method = "GET"
+                        req_kwargs.pop("content", None)
+                        req_kwargs.pop("data", None)
+                        req_kwargs.pop("json", None)
                 req_kwargs.pop("params", None)
-                prev_origin = current_origin
                 current_url = next_url
                 continue
 
