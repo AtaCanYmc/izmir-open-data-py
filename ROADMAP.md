@@ -37,8 +37,9 @@ Bu belge, `izmir-open-data-py` projesinin tamamlanan ve planlanan teknik kilomet
 - [x] **Üst Düzey MCP Araçları:** `search_datasets`, `inspect_dataset`, `query_datastore`, `find_nearby_stops`, `summarize_datastore` ve 64 KB yanıt sınırı.
 - [x] **Çapraz SDK Kontratı ve Sağlık İzleme:** `specs/api-contract.v1.json`, `check_api_health`, `detect_schema_drift`, `stream_csv_rows`, `stream_datastore_ndjson`, `paginate_packages`, `paginate_datastore`.
 
-## v0.5.0: Analitik Bağlayıcılar ve Görselleştirme (Planlanan)
+## v0.5.0: Güvenlik Sertleştirmesi, Analitik Bağlayıcılar ve Görselleştirme (Devam Ediyor)
 
+- [x] **Güvenlik Sertleştirmesi (PR 1):** Resmi CSV ana bilgisayar izin listesi (`allowed_csv_hosts`), özel/loopback/link-local IP ve DNS rebinding koruması, yönlendirme yeniden doğrulaması, köken bazlı `Authorization` başlığı, yinelenen path/segment doğrulaması ve CLI CSV formül enjeksiyonu koruması.
 - [ ] DuckDB ve SQLite yerel veritabanı doğrudan bağlayıcıları (in-memory analytics).
 - [ ] FlatGeobuf ve PMTiles format dönüştürücüleri.
 - [ ] Harita görselleştirme yardımcıları (Folium, PyDeck entegrasyonu).

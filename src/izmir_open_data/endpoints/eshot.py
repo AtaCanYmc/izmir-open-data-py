@@ -1,5 +1,7 @@
 import json
+import math
 import re
+import urllib.parse
 from typing import Any, Literal
 
 import httpx
@@ -8,6 +10,7 @@ from pydantic import BaseModel
 
 from izmir_open_data.core.csv_utils import parse_csv_records
 from izmir_open_data.core.exceptions import APIError
+from izmir_open_data.core.security import create_safe_transport, validate_eshot_hat_no
 from izmir_open_data.core.types import DefaultOnemliYer, OnemliYerWrapper
 from izmir_open_data.endpoints.base import BaseEndpoint
 
@@ -192,9 +195,28 @@ class EshotEndpoint(BaseEndpoint):
         Koordinat (enlem, boylam) değerlerine göre en yakın ESHOT otobüs duraklarını listeler.
         Kaynak: https://openapi.izmir.bel.tr/api/ibb/cbs/noktayayakinduraklar
         """
-        return await self._client.get(
-            f"ibb/cbs/noktayayakinduraklar?x={boylam}&y={enlem}&inCoordSys=EPSG:4326&outCoordSys=EPSG:4326"
+        if (
+            isinstance(enlem, bool)
+            or isinstance(boylam, bool)
+            or not isinstance(enlem, (int, float))
+            or not isinstance(boylam, (int, float))
+            or not math.isfinite(enlem)
+            or not math.isfinite(boylam)
+            or not (-90.0 <= enlem <= 90.0)
+            or not (-180.0 <= boylam <= 180.0)
+        ):
+            raise ValueError(
+                f"Geçersiz koordinat değerleri: enlem={enlem}, boylam={boylam}"
+            )
+        qs = urllib.parse.urlencode(
+            {
+                "x": boylam,
+                "y": enlem,
+                "inCoordSys": "EPSG:4326",
+                "outCoordSys": "EPSG:4326",
+            }
         )
+        return await self._client.get(f"ibb/cbs/noktayayakinduraklar?{qs}")
 
     async def get_duraga_yaklasan_otobus_list(
         self, durak_id: int
@@ -205,6 +227,8 @@ class EshotEndpoint(BaseEndpoint):
         Kaynak: https://openapi.izmir.bel.tr/api/iztek/duragayaklasanotobusler/{durakId}
         :param durak_id: Durak numarası (ESHOT durak listesinden alınabilir)
         """
+        if isinstance(durak_id, bool) or not isinstance(durak_id, int):
+            raise ValueError(f"Geçersiz durak_id değeri: {durak_id}")
         return await self._client.get(f"iztek/duragayaklasanotobusler/{durak_id}")
 
     async def get_hattin_yaklasan_otobusleri(
@@ -217,6 +241,10 @@ class EshotEndpoint(BaseEndpoint):
         :param hat_id: Hat numarası
         :param durak_id: Durak numarası
         """
+        if isinstance(hat_id, bool) or not isinstance(hat_id, int):
+            raise ValueError(f"Geçersiz hat_id değeri: {hat_id}")
+        if isinstance(durak_id, bool) or not isinstance(durak_id, int):
+            raise ValueError(f"Geçersiz durak_id değeri: {durak_id}")
         return await self._client.get(
             f"iztek/hattinyaklasanotobusleri/{hat_id}/{durak_id}"
         )
@@ -228,6 +256,8 @@ class EshotEndpoint(BaseEndpoint):
         Kaynak: https://openapi.izmir.bel.tr/api/iztek/hatotobuskonumlari/{hatId}
         :param hat_id: Hat numarası
         """
+        if isinstance(hat_id, bool) or not isinstance(hat_id, int):
+            raise ValueError(f"Geçersiz hat_id değeri: {hat_id}")
         return await self._client.get(f"iztek/hatotobuskonumlari/{hat_id}")
 
     async def scrap_eshot_sirali_durak_listesi(
@@ -249,9 +279,16 @@ class EshotEndpoint(BaseEndpoint):
         :param throw_on_error: True ise hata durumunda boş liste yerine istisna fırlatır
         :returns: Sıralı durak listesi
         """
-        url = f"https://www.eshot.gov.tr/tr/UlasimSaatleri/{hat_no}/288"
+        safe_hat_no = validate_eshot_hat_no(hat_no)
+        if isinstance(yon, bool) or yon not in (0, 1):
+            raise ValueError(f"Geçersiz yon değeri (0 veya 1 olmalıdır): {yon}")
+        url = f"https://www.eshot.gov.tr/tr/UlasimSaatleri/{safe_hat_no}/288"
         try:
-            async with httpx.AsyncClient() as client:
+            async with httpx.AsyncClient(
+                transport=create_safe_transport(),
+                follow_redirects=False,
+                trust_env=False,
+            ) as client:
                 response = await client.post(
                     url,
                     headers={

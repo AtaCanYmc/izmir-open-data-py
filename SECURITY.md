@@ -11,6 +11,13 @@ Aşağıdaki tabloda güvenlik güncellemelerini aktif olarak alan sürümler be
 | `0.4.x` | Destekleniyor |
 | `< 0.4.0` | Desteklenmiyor |
 
+## Yerleşik Güvenlik Korumaları
+
+- **SSRF ve Ana Bilgisayar İzin Listesi:** `get_csv()` ve `stream_csv_rows()` varsayılan olarak yalnızca resmi belediye alan adlarına (`openapi.izmir.bel.tr`, `acikveri.bizizmir.com`, `openfiles.izmir.bel.tr`, `www.eshot.gov.tr`) izin verir; özel yansılar için `allowed_csv_hosts` parametresi kullanılabilir. Özel, loopback, link-local ve gizlenmiş IP adresleri her durumda engellenir.
+- **DNS Rebinding, Proxy ve Yerel Ağ Koruması:** Bağlantı katmanı DNS çözümlemesini doğrulayarak doğrudan doğrulanmış IP'ye bağlanır ve uyumsuz `httpx`/`httpcore` iç yapısında fail-closed (`RuntimeError`) davranır; HTTP yönlendirmeleri her adımda yeniden doğrulanır. `IzmirClient` üzerinde `trust_env=False` ayarlıdır: `HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY` ve `~/.netrc` yok sayılır (böylece proxy veya `.netrc` üzerinden IP sabitleme aşılamaz ve kimlik bilgisi sızmaz); özel CA sertifikaları için `SSL_CERT_FILE`/`SSL_CERT_DIR` desteklenmeye devam eder. Üretim varsayılanlarını zayıflatmadan çevrimdışı test yazmak için yerel HTTP sunucusu yerine `MockIzmirClient` veya `respx` kullanın.
+- **Köken Bazlı Yetkilendirme:** `api_key` ile gönderilen `Authorization: Bearer` başlığı yalnızca `base_url` kökenine eklenir ve farklı kökene yönlendirmede temizlenir.
+- **Yol ve CSV Formül Koruması:** Çift kodlanmış veya ters eğik çizgili path traversal girişimleri, geçersiz CKAN aksiyonları ve uç nokta segment enjeksiyonları engellenir; CLI CSV çıktısında formül enjeksiyonu (`=`, `+`, `-`, `@`) etkisizleştirilir.
+
 ## Güvenlik Açığı Bildirimi
 
 Bir güvenlik açığı tespit ettiyseniz lütfen bunu herkese açık GitHub Issue olarak bildirmeyin.

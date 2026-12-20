@@ -69,7 +69,7 @@ async def test_check_api_health_statuses():
 @pytest.mark.asyncio
 @respx.mock
 async def test_stream_csv_rows_and_ndjson_and_pagination():
-    respx.get("https://example.com/data.csv").mock(
+    respx.get("https://openfiles.izmir.bel.tr/data.csv").mock(
         return_value=httpx.Response(
             200,
             text="\ufeffID;AD;CODE\r\n1;Konak;001\r\n2;Bornova;002\r\n3;Buca;003\r\n",
@@ -80,7 +80,7 @@ async def test_stream_csv_rows_and_ndjson_and_pagination():
             row
             async for row in stream_csv_rows(
                 client,
-                "https://example.com/data.csv",
+                "https://openfiles.izmir.bel.tr/data.csv",
                 max_rows=2,
                 string_columns=["CODE"],
             )

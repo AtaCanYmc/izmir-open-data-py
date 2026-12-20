@@ -2,6 +2,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
+from izmir_open_data.core.security import validate_path_segment
 from izmir_open_data.endpoints.base import BaseEndpoint
 
 
@@ -81,8 +82,14 @@ class VapurEndpoint(BaseEndpoint):
         gun_tipi: 1=Pazartesi, 2=Salı, 3=Çarşamba, 4=Perşembe, 5=Cuma, 6=Cumartesi, 7=Pazar.
         Kaynak: https://acikveri.bizizmir.com/dataset/vapur-hareket-saatleri
         """
+        safe_kalkis = validate_path_segment(str(kalkis), "kalkis")
+        safe_varis = validate_path_segment(str(varis), "varis")
+        if isinstance(gun_tipi, bool) or not isinstance(gun_tipi, int):
+            raise ValueError(f"Geçersiz gun_tipi değeri: {gun_tipi}")
+        if isinstance(detay, bool) or not isinstance(detay, int):
+            raise ValueError(f"Geçersiz detay değeri: {detay}")
         return await self._client.get(
-            f"izdeniz/vapursaatleri/{kalkis}/{varis}/{gun_tipi}/{detay}"
+            f"izdeniz/vapursaatleri/{safe_kalkis}/{safe_varis}/{gun_tipi}/{detay}"
         )
 
     async def get_calisma_gunleri(self) -> Any:
@@ -100,8 +107,11 @@ class VapurEndpoint(BaseEndpoint):
         gun_id: 1=Pazartesi, 2=Salı, 3=Çarşamba, 4=Perşembe, 5=Cuma, 6=Cumartesi, 7=Pazar.
         Kaynak: https://acikveri.bizizmir.com/dataset/vapur-hareket-saatleri
         """
+        safe_iskele_id = validate_path_segment(str(iskele_id), "iskele_id")
+        if isinstance(gun_id, bool) or not isinstance(gun_id, int):
+            raise ValueError(f"Geçersiz gun_id değeri: {gun_id}")
         return await self._client.get(
-            f"izdeniz/iskelesefersaatleri/{iskele_id}/{gun_id}"
+            f"izdeniz/iskelesefersaatleri/{safe_iskele_id}/{gun_id}"
         )
 
     async def get_iskele_list(self) -> list[VapurIskele]:

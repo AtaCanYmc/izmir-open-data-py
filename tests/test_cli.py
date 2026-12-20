@@ -33,6 +33,55 @@ def test_format_csv_rfc4180():
     assert out.splitlines() == ["a,b,c", '"1,2","x""y",', "3,,4"]
 
 
+def test_format_csv_neutralizes_formula_injection():
+    out = format_csv(
+        [
+            {
+                "=H": "=cmd|' /C calc'!A0",
+                "plus": "+1+1",
+                "minus_expr": "-1+1",
+                "at": "@SUM(1,2)",
+                "tab": "\t=1",
+                "spaced": ' =HYPERLINK("http://evil")',
+                "neg_num": -12.5,
+                "neg_str": "-5",
+            }
+        ]
+    )
+    lines = out.splitlines()
+    assert lines[0].startswith("'=H,")
+    assert "\"'=cmd|' /C calc'!A0\"" in lines[1] or "'=cmd|' /C calc'!A0" in lines[1]
+    assert "'+1+1" in lines[1]
+    assert "'-1+1" in lines[1]
+    assert '"\'@SUM(1,2)"' in lines[1]
+    assert "'\t=1" in lines[1]
+    assert "' =HYPERLINK" in lines[1]
+    assert ",-12.5,-5" in lines[1]
+
+
+def test_format_csv_adversarial_control_bom_multiline_and_scientific():
+    out = format_csv(
+        [
+            {
+                "bom": "\ufeff=1+1",
+                "vtab": "\x0b=1+1",
+                "ff": "\x0c=1+1",
+                "nbsp": "\u00a0=1+1",
+                "leading_nl": "\n=1+1",
+                "multiline_ok": "line1\nline2",
+                "neg_sci": "-1.5e-3",
+            }
+        ]
+    )
+    assert "'\ufeff=1+1" in out
+    assert "'\x0b=1+1" in out
+    assert "'\x0c=1+1" in out
+    assert "'\u00a0=1+1" in out
+    assert "'\n=1+1" in out
+    assert '"line1\nline2"' in out
+    assert ",-1.5e-3" in out
+
+
 @respx.mock
 def test_cli_search_with_fq_and_json_format():
     route = respx.get("https://acikveri.bizizmir.com/api/3/action/package_search").mock(
