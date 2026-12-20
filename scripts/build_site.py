@@ -135,6 +135,24 @@ CONCEPTS = [
         "Path traversal protection, iterative URL decoding, segment validation, and CSV formula safety.",
         lang="en",
     ),
+    Page(
+        "concepts/04-resilience-and-streaming.md",
+        "Resilience & streaming",
+        "Timeouts, typed errors, retry with backoff and Retry-After, TTL caching, pagination, and async streaming.",
+        lang="en",
+    ),
+    Page(
+        "concepts/05-schemas-and-validation.md",
+        "Schemas & validation",
+        "Pydantic v2 TypeAdapter, aliases and serialization, defensive coercion, date normalization, and RFC-4180 CSV.",
+        lang="en",
+    ),
+    Page(
+        "concepts/06-geospatial-and-columnar.md",
+        "Geospatial & columnar",
+        "Coordinate normalization, WGS84 axis order, RFC 7946 GeoJSON, WKB points, Apache Parquet, and GeoParquet v1.1.0.",
+        lang="en",
+    ),
 ]
 PAGES = GUIDES + SPECS + CONCEPTS
 

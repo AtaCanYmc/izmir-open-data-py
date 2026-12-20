@@ -26,6 +26,9 @@ def test_concepts_pages_registered_and_mapped():
     assert "concepts/01-architecture-and-lifecycle.html" in concept_outputs
     assert "concepts/02-network-security-and-ssrf.html" in concept_outputs
     assert "concepts/03-input-and-output-safety.html" in concept_outputs
+    assert "concepts/04-resilience-and-streaming.html" in concept_outputs
+    assert "concepts/05-schemas-and-validation.html" in concept_outputs
+    assert "concepts/06-geospatial-and-columnar.html" in concept_outputs
     for page in build_site.CONCEPTS:
         assert page in build_site.PAGES
 
@@ -51,6 +54,9 @@ def test_build_site_renders_concepts_with_zero_broken_links(tmp_path, monkeypatc
     assert "01-architecture-and-lifecycle.html" in concepts_index
     assert "02-network-security-and-ssrf.html" in concepts_index
     assert "03-input-and-output-safety.html" in concepts_index
+    assert "04-resilience-and-streaming.html" in concepts_index
+    assert "05-schemas-and-validation.html" in concepts_index
+    assert "06-geospatial-and-columnar.html" in concepts_index
 
     ssrf_html = (
         temp_site / "concepts" / "02-network-security-and-ssrf.html"
@@ -63,6 +69,9 @@ def test_build_site_renders_concepts_with_zero_broken_links(tmp_path, monkeypatc
     sitemap = (temp_site / "sitemap.xml").read_text(encoding="utf-8")
     assert "concepts/index.html" in sitemap
     assert "concepts/02-network-security-and-ssrf.html" in sitemap
+    assert "concepts/04-resilience-and-streaming.html" in sitemap
+    assert "concepts/05-schemas-and-validation.html" in sitemap
+    assert "concepts/06-geospatial-and-columnar.html" in sitemap
     assert build_site.find_broken_links() == []
 
 
@@ -134,6 +143,14 @@ def test_html_escaping_and_language_metadata(tmp_path, monkeypatch):
     assert "<title>Python istemcisi | izmir-open-data-py</title>" in client_html
     assert "Architecture &amp; lifecycle" in client_html
     assert "Architecture & lifecycle" not in client_html
+
+    geo_html = (temp_site / "concepts" / "06-geospatial-and-columnar.html").read_text(
+        encoding="utf-8"
+    )
+    assert '<html lang="en">' in geo_html
+    assert '<meta property="og:locale" content="en_US">' in geo_html
+    assert "<title>Geospatial &amp; columnar | izmir-open-data-py</title>" in geo_html
+    assert "Geospatial & columnar" not in geo_html
 
     cbs_html = (temp_site / "specs" / "CBS.html").read_text(encoding="utf-8")
     assert '<html lang="tr">' in cbs_html
