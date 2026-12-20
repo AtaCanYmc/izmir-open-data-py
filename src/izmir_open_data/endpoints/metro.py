@@ -8,8 +8,8 @@ class MetroIstasyonu(BaseModel):
     Adi: str
     Enlem: float
     Boylam: float
-    AktifMi: bool
-    Sira: int
+    AktifMi: bool | None = None
+    Sira: int | None = None
 
 
 class MetroDurakMesafesi(BaseModel):

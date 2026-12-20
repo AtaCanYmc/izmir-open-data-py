@@ -50,19 +50,19 @@ class Accessories(BaseModel):
 class OtoparkBilgisi(BaseModel):
     ufid: str
     name: str
-    status: Literal["Closed", "Opened"]
-    type: Literal["OnStreet", "OffStreet"]
-    provider: str
-    lat: float
-    lng: float
-    isPaid: bool
-    nonstop: bool
-    openingHours: dict[str, str]
-    occupancy: Occupancy
-    accessibility: Accessibility
-    poi: Poi
-    payment: Payment
-    accessories: Accessories
+    status: Literal["Closed", "Opened"] | None = None
+    type: Literal["OnStreet", "OffStreet"] | None = None
+    provider: str | None = None
+    lat: float | None = None
+    lng: float | None = None
+    isPaid: bool | None = None
+    nonstop: bool | None = None
+    openingHours: dict[str, str] | None = None
+    occupancy: Occupancy | None = None
+    accessibility: Accessibility | None = None
+    poi: Poi | None = None
+    payment: Payment | None = None
+    accessories: Accessories | None = None
 
 
 class OtoparkUcreti(BaseModel):
@@ -103,14 +103,7 @@ class OtoparkEndpoint(BaseEndpoint):
 
         Kaynak: https://acikveri.bizizmir.com/dataset/otopark-doluluk-ve-lokasyon-bilgileri
         """
-        import warnings
-
-        warnings.warn(
-            "Bu endpoint (otoparklar) API tarafında 404 Not Found dönmektedir ve deprecated kabul edilmektedir.",
-            DeprecationWarning,
-            stacklevel=2,
-        )
-        response = await self._client.get("izum/otoparklar")
+        response = await self._client.get("ibb/izum/otoparklar")
         return [OtoparkBilgisi.model_validate(item) for item in response]
 
     async def get_ucretler(self, limit: int = 100, offset: int = 0) -> Any:
