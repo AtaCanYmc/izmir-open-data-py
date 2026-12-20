@@ -16,93 +16,101 @@ Komut çalıştırıldığında yardım ve seçenekler:
 izmir-data --help
 ```
 
+Tüm veri sorgulama komutları ortak çıktı seçeneklerini destekler:
+- `-f, --format`: Çıktı biçimi (`table`, `json`, `csv`, `ndjson`; varsayılan: `table`)
+- `--compact`: JSON çıktısını tek satır sıkıştırılmış biçimde yazdırır
+- `--timeout`: İstek zaman aşımı süresi (saniye)
+
 ---
 
 ## Komutlar
 
 ### 1. `izmir-data get <dataset_id>`
 
-Belirli bir belediye CBS veya REST veri setini çeker ve terminalde yapılandırılmış bir Rich tablosunda görüntüler.
+Belirli bir belediye CBS veya REST veri setini çeker ve terminalde tablo, JSON, CSV veya NDJSON olarak görüntüler.
 
-**Kullanım:**
 ```bash
-izmir-data get <dataset_id>
-```
-
-**Örnekler:**
-```bash
-# Afet ve acil durum toplanma alanları
 izmir-data get cbs/afetaciltoplanmaalani
-
-# İzmir genelindeki plajlar
-izmir-data get cbs/plajlar
-
-# Hastaneler ve sağlık merkezleri
-izmir-data get cbs/hastaneler
-
-# BİSİM akıllı bisiklet istasyonları
-izmir-data get cbs/bisimistasyon
+izmir-data get cbs/plajlar --format json --compact
+izmir-data get cbs/hastaneler --format csv
 ```
 
-*Not: Terminal okunabilirliğini korumak için ilk 6 sütun gösterilir. Ek sütunlar tablo altında bilgi kutusu olarak listelenir.*
+*Not: Tablo modunda terminal okunabilirliğini korumak için ilk 6 sütun gösterilir. Ek sütunlar tablo altında listelenir.*
 
 ---
 
 ### 2. `izmir-data search <query>`
 
-`acikveri.bizizmir.com` portalındaki 260'tan fazla veri setinde başlık, etiket ve açıklama araması yapar.
+`acikveri.bizizmir.com` portalındaki 260'tan fazla veri setinde başlık, etiket, kurum ve açıklama araması yapar.
 
-**Kullanım:**
 ```bash
-izmir-data search <query> [--limit <sayi>]
+izmir-data search <query> [--limit <sayi>] [--offset <sayi>] [--fq <ifade>] [--organization <slug>] [--tag <etiket>] [--sort <ifade>] [--format table|json|csv|ndjson]
 ```
-
-**Parametreler:**
-- `<query>`: Arama terimi (Örn: `tuvalet`, `otopark`, `itfaiye`, `eshot`)
-- `-l, --limit`: Dönecek azami sonuç sayısı (Varsayılan: `10`)
 
 **Örnekler:**
 ```bash
-# Tuvalet ile ilgili veri setlerini listeleme
 izmir-data search tuvalet --limit 5
-
-# Otopark verilerini listeleme
-izmir-data search otopark
-```
-
-**Örnek Çıktı:**
-```text
-Toplam bulunan veri seti: 2 (Gösterilen: 2)
-
-┏━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━┓
-┃ ID / Slug           ┃ Başlık                                      ┃ Kaynak Sayısı ┃
-┡━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━┩
-│ akilli-tuvaletler   │ Akıllı Tuvaletler                           │ 2             │
-│ moduler-tuvaletler  │ Modüler Sistem Tuvalet ve Bebek Bakım Alanı │ 2             │
-└─────────────────────┴─────────────────────────────────────────────┴───────────────┘
+izmir-data search otopark --organization ulasim --sort "metadata_modified desc" --format json
+izmir-data search eshot --tag ulasim --format csv
 ```
 
 ---
 
-### 3. `izmir-data datastore <resource_id>`
+### 3. `izmir-data inspect <dataset>`
 
-Belirli bir CKAN Datastore kaynağının (resource UUID) kayıtlarını filtreler ve tablo halinde listeler.
+Bir CKAN veri setinin üst verilerini, kaynaklarını ve sorgulanabilir Datastore alan şemasını inceler.
 
-**Kullanım:**
 ```bash
-izmir-data datastore <resource_id> [--limit <sayi>] [--query <metin>]
+izmir-data inspect akilli-tuvaletler
+izmir-data inspect akilli-tuvaletler --format json
 ```
 
-**Parametreler:**
-- `<resource_id>`: CKAN Resource UUID (Örn: `d87de3c1-9bc0-4a8c-842a-90cd2a30d03a`)
-- `-l, --limit`: Çekilecek kayıt adedi (Varsayılan: `10`)
-- `-q, --query`: Tam metin arama filtresi
+---
+
+### 4. `izmir-data datastore <resource_id>`
+
+Belirli bir CKAN Datastore kaynağının (resource UUID) kayıtlarını filtreler, sıralar ve seçilen biçimde listeler.
+
+```bash
+izmir-data datastore <resource_id> [--limit <sayi>] [--offset <sayi>] [--query <metin>] [--filter alan=deger] [--fields a,b] [--sort "alan asc"] [--format table|json|csv|ndjson]
+```
 
 **Örnekler:**
 ```bash
-# Akıllı tuvaletler kaynağından ilk 5 kaydı çekme
 izmir-data datastore d87de3c1-9bc0-4a8c-842a-90cd2a30d03a --limit 5
+izmir-data datastore d87de3c1-9bc0-4a8c-842a-90cd2a30d03a --filter ILCE=KONAK --fields ILCE,ADI --format ndjson
+```
 
-# Alsancak bölgesindeki kayıtları arama
-izmir-data datastore d87de3c1-9bc0-4a8c-842a-90cd2a30d03a --query Alsancak
+---
+
+### 5. `izmir-data stats <resource_id>`
+
+Bir CKAN Datastore kaynağının toplam kayıt sayısını, alan listesini ve isteğe bağlı olarak `--by` alanına göre değer dağılımını özetler.
+
+```bash
+izmir-data stats d87de3c1-9bc0-4a8c-842a-90cd2a30d03a --by ILCE --limit 1000
+izmir-data stats d87de3c1-9bc0-4a8c-842a-90cd2a30d03a --by ILCE --format json
+```
+
+---
+
+### 6. `izmir-data health`
+
+Belediye OpenAPI ve CKAN uç noktalarının erişilebilirliğini, yanıt gecikmesini ve şema kaymasını kontrol eder. Genel durum `unhealthy` olduğunda `1` çıkış kodu döner.
+
+```bash
+izmir-data health
+izmir-data health --format json --timeout 10
+```
+
+---
+
+### 7. `izmir-data completion <shell>`
+
+`bash`, `zsh` veya `fish` için kabuk otomatik tamamlama betiği üretir.
+
+```bash
+izmir-data completion zsh
+izmir-data completion bash
+izmir-data completion fish
 ```

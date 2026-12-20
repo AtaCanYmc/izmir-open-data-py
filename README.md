@@ -162,28 +162,37 @@ if __name__ == "__main__":
 
 ### 2. Terminal CLI Aracı
 
-`izmir-data` komutu ile belediye veri setlerini doğrudan terminalde tablo formatında görüntüleyebilirsiniz:
+`izmir-data` komutu ile belediye veri setlerini doğrudan terminalde `table`, `json`, `csv` veya `ndjson` biçiminde görüntüleyebilirsiniz:
 
 ```bash
 # Yardım menüsü
 izmir-data --help
 
-# Portalda veri seti arama (260+ veri seti)
-izmir-data search tuvalet --limit 5
+# Portalda veri seti arama (kurum, etiket, sıralama ve JSON çıktısı ile)
+izmir-data search otopark --organization ulasim --sort "metadata_modified desc" --format json
 
-# Belirli bir CKAN datastore kaynağından veri çekme
-izmir-data datastore d87de3c1-9bc0-4a8c-842a-90cd2a30d03a --limit 5
+# Veri seti kaynaklarını ve Datastore şemasını inceleme
+izmir-data inspect akilli-tuvaletler
+
+# CKAN datastore sorgulama, filtreleme ve özet istatistikler
+izmir-data datastore d87de3c1-9bc0-4a8c-842a-90cd2a30d03a --filter ILCE=KONAK --format csv
+izmir-data stats d87de3c1-9bc0-4a8c-842a-90cd2a30d03a --by ILCE
+
+# Belediye API erişilebilirlik, gecikme ve şema kayması kontrolü
+izmir-data health --format json
+
+# Kabuk otomatik tamamlama betiği (bash, zsh, fish)
+izmir-data completion zsh
 
 # CBS veri setini tablo olarak görüntüleme
 izmir-data get cbs/afetaciltoplanmaalani
-izmir-data get cbs/plajlar
 ```
 
 Ayrıntılı komut açıklamaları için [docs/CLI.md](docs/CLI.md) sayfasına başvurabilirsiniz.
 
 ### 3. Model Context Protocol (MCP) Sunucusu
 
-`izmir-open-data-py`, Claude Desktop veya Cursor gibi yapay zeka araçlarına belediye verilerini sunan standart bir FastMCP sunucusu (`izmir-mcp`) barındırır.
+`izmir-open-data-py`, Claude Desktop veya Cursor gibi yapay zeka araçlarına belediye verilerini sunan standart bir FastMCP sunucusu (`izmir-mcp`) barındırır. Sunucu; `search_datasets`, `inspect_dataset`, `query_datastore`, `find_nearby_stops`, `summarize_datastore` üst düzey araçları ile `list_endpoints` ve `call_endpoint` araçlarını 64 KB yanıt sınırı korumasıyla sunar.
 
 `claude_desktop_config.json` dosyasına ekleyin:
 
@@ -222,21 +231,25 @@ data2 = await client.eczaneler.get_nobetci_list()
 await client.clear_cache()
 ```
 
-#### İstek Yeniden Deneme (Retry Middleware)
+#### İstek Yeniden Deneme (Retry Middleware), Tipli Hatalar ve Sağlık İzleme
 
-Geçici 5xx sunucu hataları ve ağ kesintilerinde rastgele sapmalı (jitter) üstel geri çekilme:
+Geçici 5xx, 429 (`Retry-After` destekli) ve ağ kesintilerinde rastgele sapmalı (jitter) üstel geri çekilme, yapılandırılmış hata sınıfları (`APIError`, `TimeoutError`, `NetworkError`, `ValidationError`), CSV/NDJSON akışı (`stream_csv_rows`, `stream_datastore_ndjson`) ve sağlık/şema kayması izleme (`check_api_health`, `detect_schema_drift`):
 
 ```python
-from izmir_open_data import IzmirClient, RetryConfig
+from izmir_open_data import IzmirClient, RetryConfig, check_api_health
 
 client = IzmirClient(
     retry=RetryConfig(
         retries=3,  # Azami 3 deneme
         base_delay_ms=300,  # Başlangıç beklemesi (ms)
         max_delay_ms=3000,  # Tavan bekleme (ms)
+        max_retry_after_ms=60_000,  # Retry-After üst sınırı (ms)
         jitter=True,  # Yük yığılmasını önleyen rastgele sapma
     )
 )
+
+report = await check_api_health(client)
+print(report.overall_status, report.healthy, report.degraded, report.unhealthy)
 ```
 
 #### CKAN Akıcı Sorgu Oluşturucu (Query Builder)

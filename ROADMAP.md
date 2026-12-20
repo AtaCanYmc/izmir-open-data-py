@@ -29,7 +29,15 @@ Bu belge, `izmir-open-data-py` projesinin tamamlanan ve planlanan teknik kilomet
 - [x] **Parquet & GeoParquet Depolama:** Sıkıştırılmış yerel depolama (`to_parquet()`, `read_parquet()`) ve WKB geometrili GeoParquet v1.1.0 dışa aktarımı (`to_geoparquet()`).
 - [x] **Otomatik Sürüm Yönetimi:** Google `release-please` iş akışı ve konfigürasyonu.
 
-## v0.4.0: Analitik Bağlayıcılar ve Görselleştirme (Planlanan)
+## v0.4.0: Çapraz SDK Eşitliği, İzleme, CLI/MCP ve Akış (Tamamlandı)
+
+- [x] **Tipli Hata Hiyerarşisi ve `Retry-After`:** `IzmirDataError`, `APIError`, `TimeoutError`, `NetworkError`, `ValidationError`, `parse_retry_after`, `fetch_raw` ve istek bazlı `timeout`/`use_cache`.
+- [x] **RFC-4180 CSV ve Ulaşım Düzeltmeleri:** `parse_csv_records`, `coerce_csv_cell`, `parse_numbers`/`string_columns`, ESHOT/Tramvay/Vapur/Otopark uç nokta düzeltmeleri.
+- [x] **Genişletilmiş CLI:** `--format` (`table|json|csv|ndjson`), `--compact`, `--timeout`, `search` (`--fq`/`--organization`/`--tag`/`--sort`), `datastore` (`--filter`/`--fields`/`--sort`), `inspect`, `stats`, `health` ve `completion`.
+- [x] **Üst Düzey MCP Araçları:** `search_datasets`, `inspect_dataset`, `query_datastore`, `find_nearby_stops`, `summarize_datastore` ve 64 KB yanıt sınırı.
+- [x] **Çapraz SDK Kontratı ve Sağlık İzleme:** `specs/api-contract.v1.json`, `check_api_health`, `detect_schema_drift`, `stream_csv_rows`, `stream_datastore_ndjson`, `paginate_packages`, `paginate_datastore`.
+
+## v0.5.0: Analitik Bağlayıcılar ve Görselleştirme (Planlanan)
 
 - [ ] DuckDB ve SQLite yerel veritabanı doğrudan bağlayıcıları (in-memory analytics).
 - [ ] FlatGeobuf ve PMTiles format dönüştürücüleri.

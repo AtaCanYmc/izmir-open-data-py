@@ -171,6 +171,88 @@ nobetci = await client.eczaneler.get_list()
 assert len(nobetci) > 0
 ```
 
+### 9. Tipli Hatalar, `Retry-After` ve İstek Bazlı Seçenekler
+
+İstemci tüm HTTP, zaman aşımı ve ağ hatalarını yapılandırılmış sınıflara dönüştürür (`IzmirDataError`, `APIError`, `TimeoutError`, `NetworkError`, `ValidationError`, `ParsingError`). `APIError` üzerinde `status`, `is_client_error`, `is_server_error`, `retry_after_ms`, `retryable`, `code` ve `url` alanları bulunur.
+
+```python
+from izmir_open_data import (
+    APIError,
+    IzmirClient,
+    NetworkError,
+    RetryConfig,
+    TimeoutError,
+    parse_retry_after,
+)
+
+async with IzmirClient(
+    retry=RetryConfig(retries=3, max_retry_after_ms=60_000),
+    cache=True,
+) as client:
+    try:
+        # İstek bazlı zaman aşımı ve önbellek atlama (use_cache=False)
+        data = await client.get("ibb/nobetcieczaneler", timeout=5.0, use_cache=False)
+    except TimeoutError as exc:
+        print(exc.code, exc.timeout_ms)
+    except APIError as exc:
+        print(exc.status, exc.retry_after_ms, exc.retryable)
+    except NetworkError as exc:
+        print(exc.code, exc.url)
+```
+
+### 10. RFC-4180 CSV Ayrıştırma, Tarih ve Koordinat Yardımcıları
+
+`get_csv()`, UTF-8 BOM, tırnak içi ayırıcılar ve prototip enjeksiyonu korumasıyla RFC-4180 uyumlu ayrıştırma yapar. `parse_numbers=False` veya `string_columns=[...]` ile belirli sütunlar metin olarak korunabilir.
+
+```python
+from izmir_open_data import (
+    format_date,
+    normalize_coordinate,
+    normalize_date,
+    parse_csv_records,
+)
+
+rows = parse_csv_records(
+    raw_csv, delimiter=";", string_columns=["DURAKTAN_GECEN_HATLAR"]
+)
+iso_day = normalize_date("05.03.2026")  # "2026-03-05"
+lat = normalize_coordinate("38,4192")  # 38.4192
+```
+
+### 11. CSV / NDJSON Akışı ve Katalog Sayfalama
+
+Büyük CSV dosyalarını satır satır okumak veya CKAN Datastore kayıtlarını NDJSON olarak aktarmak için:
+
+```python
+from izmir_open_data import (
+    paginate_datastore,
+    paginate_packages,
+    stream_csv_rows,
+    stream_datastore_ndjson,
+)
+
+async for row in stream_csv_rows(
+    client,
+    "https://openfiles.izmir.bel.tr/211488/docs/eshot-otobus-hatlari.csv",
+    max_rows=100,
+):
+    print(row["HAT_NO"])
+
+async for line in stream_datastore_ndjson(client, "res-uuid", page_size=200):
+    print(line)
+```
+
+### 12. Sağlık Kontrolü, Şema Kayması ve Çapraz SDK Kontratı
+
+Belediye servislerinin erişilebilirliğini, gecikmesini ve beklenen alanlardaki şema kaymasını denetlemek için `check_api_health`, `check_endpoint_health` ve `detect_schema_drift` kullanılabilir. Ortak kontrat `specs/api-contract.v1.json` dosyasında yer alır.
+
+```python
+from izmir_open_data import DEFAULT_HEALTH_PROBES, check_api_health
+
+report = await check_api_health(client, probes=DEFAULT_HEALTH_PROBES, timeout=10.0)
+print(report.overall_status, report.healthy, report.degraded, report.unhealthy)
+```
+
 ## Endpoint Grupları (Namespaces)
 
 - **Ulaşım:** `client.eshot`, `client.izban`, `client.metro`, `client.tramvay`, `client.vapur`, `client.taksi`, `client.izum`

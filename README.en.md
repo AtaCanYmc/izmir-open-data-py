@@ -162,28 +162,37 @@ if __name__ == "__main__":
 
 ### 2. Terminal CLI Utility
 
-Use the `izmir-data` command to inspect datasets directly from the terminal:
+Use the `izmir-data` command to inspect datasets directly from the terminal in `table`, `json`, `csv`, or `ndjson` format:
 
 ```bash
 # Display help and available commands
 izmir-data --help
 
-# Search across 260+ datasets on acikveri.bizizmir.com
-izmir-data search tuvalet --limit 5
+# Search across 260+ datasets with organization, tag, and sort filters
+izmir-data search otopark --organization ulasim --sort "metadata_modified desc" --format json
 
-# Query records from any CKAN datastore resource
-izmir-data datastore d87de3c1-9bc0-4a8c-842a-90cd2a30d03a --limit 5
+# Inspect dataset resources and datastore field schemas
+izmir-data inspect akilli-tuvaletler
+
+# Query records and compute field distributions
+izmir-data datastore d87de3c1-9bc0-4a8c-842a-90cd2a30d03a --filter ILCE=KONAK --format csv
+izmir-data stats d87de3c1-9bc0-4a8c-842a-90cd2a30d03a --by ILCE
+
+# Check upstream API availability, latency, and schema drift
+izmir-data health --format json
+
+# Generate shell completion script (bash, zsh, fish)
+izmir-data completion zsh
 
 # Display GIS dataset in formatted terminal table
 izmir-data get cbs/afetaciltoplanmaalani
-izmir-data get cbs/plajlar
 ```
 
 For detailed CLI usage, see [docs/CLI.md](docs/CLI.md).
 
 ### 3. Model Context Protocol (MCP) Server
 
-`izmir-open-data-py` includes a FastMCP server (`izmir-mcp`) allowing tools like Claude Desktop or Cursor to query municipal data directly.
+`izmir-open-data-py` includes a FastMCP server (`izmir-mcp`) allowing tools like Claude Desktop or Cursor to query municipal data directly. It exposes high-level tools (`search_datasets`, `inspect_dataset`, `query_datastore`, `find_nearby_stops`, `summarize_datastore`) plus `list_endpoints` and `call_endpoint` with a 64 KB response-size guard.
 
 Add to `claude_desktop_config.json`:
 
@@ -222,21 +231,25 @@ data2 = await client.eczaneler.get_nobetci_list()
 await client.clear_cache()
 ```
 
-#### Request Retry Middleware with Jitter
+#### Request Retry Middleware, Typed Errors, and Health Monitoring
 
-Exponential backoff with full jitter for transient 5xx, 429, and network disconnects:
+Exponential backoff with full jitter and `Retry-After` support for transient 5xx, 429, and network disconnects, structured exceptions (`APIError`, `TimeoutError`, `NetworkError`, `ValidationError`), CSV/NDJSON streaming (`stream_csv_rows`, `stream_datastore_ndjson`), and upstream health/schema-drift checks (`check_api_health`, `detect_schema_drift`):
 
 ```python
-from izmir_open_data import IzmirClient, RetryConfig
+from izmir_open_data import IzmirClient, RetryConfig, check_api_health
 
 client = IzmirClient(
     retry=RetryConfig(
         retries=3,
         base_delay_ms=300,
         max_delay_ms=3000,
+        max_retry_after_ms=60_000,
         jitter=True,
     )
 )
+
+report = await check_api_health(client)
+print(report.overall_status, report.healthy, report.degraded, report.unhealthy)
 ```
 
 #### CKAN Fluent Query Builder

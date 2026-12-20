@@ -1,26 +1,22 @@
 # İzmir Open Data MCP Sunucusu Dokümantasyonu
 
-Projemiz, yapay zeka asistanlarının (Örn: Claude Desktop, ChatGPT, vb.) İzmir Büyükşehir Belediyesi Açık Veri Portalı ile doğrudan etkileşim kurabilmesi için **Model Context Protocol (MCP)** standartlarını tam olarak destekler.
+Proje, yapay zeka asistanlarının (Claude Desktop, Cursor, VS Code vb.) İzmir Büyükşehir Belediyesi Açık Veri Portalı ile doğrudan etkileşim kurabilmesi için **Model Context Protocol (MCP)** standartlarını destekler.
 
-`izmir-open-data-py`, `FastMCP` altyapısı üzerine inşa edilmiş entegre bir sunucu sunmaktadır.
+`izmir-open-data-py`, `FastMCP` altyapısı üzerine inşa edilmiş entegre bir stdio sunucusu sunar. Tüm üst düzey araçlar argüman sınır doğrulaması ve `64 KB` yanıt boyutu koruması uygular.
 
 ## Nasıl Başlatılır?
-
-Kurulum yaptıktan sonra, terminalinizden MCP sunucusunu başlatmak oldukça basittir:
 
 ```bash
 # Geliştirici / Debug modunda başlatmak için:
 izmir-mcp dev
 
-# Standart MCP I/O aktarımı ile (örneğin Claude Desktop için) başlatmak için:
+# Standart MCP I/O aktarımı ile başlatmak için:
 izmir-mcp run
 ```
 
-Bu komut, yerel bilgisayarınızda bir MCP Server ayağa kaldırır ve LLM ajanlarının bağlanıp veriyi kullanmasını sağlar.
-
 ## Claude Desktop ile Kurulum
 
-`Claude Desktop` uygulamasını İzmir verileriyle entegre etmek için konfigürasyon dosyanıza (`claude_desktop_config.json`) şu tanımlamayı ekleyebilirsiniz:
+`claude_desktop_config.json` dosyanıza şu tanımlamayı ekleyebilirsiniz:
 
 ```json
 {
@@ -33,44 +29,28 @@ Bu komut, yerel bilgisayarınızda bir MCP Server ayağa kaldırır ve LLM ajanl
 }
 ```
 
-*Not: Eğer paketi bir sanal ortam (`.venv`) içine kurduysanız, `command` kısmına sanal ortamınızın içindeki `izmir-mcp` (örn: `/path/to/project/.venv/bin/izmir-mcp`) mutlak yolunu yazmanız gerekmektedir.*
+*Not: Paket bir sanal ortam (`.venv`) içindeyse `command` alanına sanal ortamdaki mutlak `izmir-mcp` yolunu yazın.*
 
-## LLM (Yapay Zeka) İçin Sağlanan Araçlar (Tools)
+## Sağlanan Araçlar (Tools)
 
-Sunucuya bağlanan LLM'ler İzmir verilerini tamamen bağımsız olarak keşfedip sorgulayabilir. Sunucu şu araçları dışarıya (expose) sunar:
+### Üst Düzey Katalog ve Sorgu Araçları
 
-### 1. `list_endpoints()`
-Sunucuya bağlanan asistanın **"Hangi verilere erişebilirim?"** sorusunun cevabıdır. `IzmirClient` içerisindeki tüm namespace'leri (örn. `eshot`, `bisim`) ve bu gruplar içindeki metotları (örn. `get_istasyon_list`) dinamik olarak tarar.
+1. **`search_datasets(query, limit=10, offset=0, fq=None, sort=None)`**
+   CKAN veri seti kataloğunda arama yapar ve kısa veri seti özetleri döndürür.
+2. **`inspect_dataset(dataset, resource_limit=20)`**
+   Bir CKAN veri setini, kaynaklarını ve sorgulanabilir Datastore kaynaklarının alan şemasını döndürür.
+3. **`query_datastore(resource_id, query=None, filters=None, fields=None, sort=None, limit=20, offset=0)`**
+   CKAN Datastore kaynağını filtre, alan seçimi, tam metin araması, sıralama ve sayfalama ile sorgular.
+4. **`find_nearby_stops(latitude, longitude, limit=10)`**
+   Verilen WGS84 enlem ve boylama en yakın ESHOT otobüs duraklarını mesafeye göre sıralı döndürür.
+5. **`summarize_datastore(resource_id, group_by=None, sample_limit=500, top_n=20)`**
+   Datastore kaynağının toplam kayıt sayısını, alan şemasını ve isteğe bağlı `group_by` alan dağılımını özetler.
 
-**Örnek Çıktı:**
-```json
-[
-  "bisim.get_istasyon_list: BİSİM istasyonlarının kapasite bilgilerini içeren web servisi.",
-  "otopark.get_list: Otoparkların konumu ve doluluk oranlarını içerir.",
-  "kamu.get_hastaneler_list: İzmir'deki hastaneleri listeler."
-]
-```
+### Genel Servis Araçları
 
-### 2. `call_endpoint(namespace, endpoint_name, kwargs_dict)`
-LLM, `list_endpoints` aracı ile ulaştığı herhangi bir servisi doğrudan bu komutla çalıştırabilir.
-
-**Örnek LLM Kullanımı:**
-```json
-{
-  "namespace": "bisim",
-  "endpoint_name": "get_istasyon_list"
-}
-```
-Asistan, bu tool'u çağırdığında arka planda `await client.bisim.get_istasyon_list()` komutu çalıştırılır ve Pydantic modelleri ile parse edilmiş temiz JSON verisi doğrudan asistana döndürülür.
-
-### 3. `get_dataset(dataset_id)`
-*(Not: Geriye dönük uyumluluk ve hızlı cbs/ testleri için barındırılmaktadır. LLM'lerin `call_endpoint` kullanması daha çok tavsiye edilir.)*
-Basitçe `ibb/{dataset_id}` yoluna raw HTTP Get isteği atar ve json sonucunu döner.
-
----
-
-Yapay Zeka ajanı yukarıdaki araçlar vasıtasıyla sizin hiçbir müdahalenize gerek kalmadan şuna benzer komutları anlar ve gerçek verilerle cevaplar:
-
-> **İnsan:** "Şu an Karşıyaka'daki hangi BİSİM istasyonlarında boş bisiklet var?"
->
-> **AI:** *(Arka planda `list_endpoints` ile bisim servisini bulur, `call_endpoint` ile veriyi çeker ve JSON sonucunu yorumlayarak size sözel cevap verir.)* "Karşıyaka İskele istasyonunda şu an 12 boş bisiklet bulunuyor..."
+6. **`list_endpoints()`**
+   `IzmirClient` içindeki tüm ad alanlarını ve çağrılabilir servis metotlarını listeler.
+7. **`call_endpoint(namespace, endpoint_name, kwargs_dict=None, args=None)`**
+   Belirli bir servis ad alanındaki metodu pozisyonel veya anahtar kelime argümanlarıyla çağırır.
+8. **`get_dataset(dataset_id)`**
+   *(Geriye dönük uyumluluk için korunur.)* `ibb/{dataset_id}` yoluna ham HTTP GET isteği atar.
