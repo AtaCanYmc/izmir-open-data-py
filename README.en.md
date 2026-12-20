@@ -114,7 +114,7 @@ Pandas, Polars and Parquet need `pip install "izmir-open-data-py[data]"`.
 
 ## Good to know
 
-- Most methods return the service's JSON response unchanged (`dict` or `list`); `metro` returns Pydantic models. Typed CBS methods currently have a [known issue](docs/CLIENT.md#bilinen-sorun-boş-alanlı-cbs-modelleri).
+- Most methods return the service's JSON response unchanged (`dict` or `list`); `metro` and some CBS modules such as `plaj` return Pydantic models. Details: [Returned data](docs/CLIENT.md#dönen-veri).
 - The municipality operates the services, so they can go down or change. Run `izmir-data health` for their current state.
 - This is an independent community project with no official ties to the İzmir Metropolitan Municipality. The data is covered by the municipality's open data license.
 

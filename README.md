@@ -112,7 +112,7 @@ Pandas, Polars ve Parquet için `pip install "izmir-open-data-py[data]"` kullan�
 
 ## Bilmeniz gerekenler
 
-- Metotların çoğu servisin JSON yanıtını olduğu gibi (`dict` veya `list`) döndürür. Ayrıntı ve CBS modellerindeki bilinen sorun: [Dönen veri](docs/CLIENT.md#dönen-veri).
+- Metotların çoğu servisin JSON yanıtını olduğu gibi (`dict` veya `list`) döndürür. Ayrıntı: [Dönen veri](docs/CLIENT.md#dönen-veri).
 - Servisleri belediye işletir; zaman zaman kesilebilir veya değişebilirler. Anlık durum için `izmir-data health` çalıştırın.
 - Bu bağımsız bir topluluk projesidir, İzmir Büyükşehir Belediyesi ile resmi bağlantısı yoktur. Veriler belediyenin açık veri lisansına tabidir.
 
