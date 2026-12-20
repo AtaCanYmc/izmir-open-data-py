@@ -1,6 +1,6 @@
 # Python istemcisi: IzmirClient
 
-`IzmirClient`, belediyenin REST, CSV ve CKAN servislerini tek bir asenkron arayüzde toplar. `IzmirAPI` aynı sınıfın takma adıdır. HTTP katmanı `httpx` kullanır.
+`IzmirClient`, belediyenin REST, CSV ve CKAN servislerini tek bir asenkron arayüzde toplar. `IzmirAPI` aynı sınıfın takma adıdır. HTTP katmanı `httpx` kullanır. İç mimari, güvenlik mekanizmaları ve tasarım kararları için [Engineering Concepts](concepts/README.md) ([Client Architecture & Async Lifecycle](concepts/01-architecture-and-lifecycle.md)) bölümüne bakın.
 
 ## Temel kullanım
 

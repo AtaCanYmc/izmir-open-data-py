@@ -130,6 +130,7 @@ The guides are in Turkish; code samples and signatures read the same in any lang
 | [Endpoint catalogue](docs/ENDPOINTS.md) | Every module and method |
 | [Examples](docs/EXAMPLES.md) | Runnable scripts |
 | [Service specifications](docs/specs/README.md) | Transcribed municipal web service documents |
+| [Engineering concepts](docs/concepts/README.md) | Architecture, network security (SSRF/DNS), input & output safety |
 
 <details>
 <summary>System architecture</summary>

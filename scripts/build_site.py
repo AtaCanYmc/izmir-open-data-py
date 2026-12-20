@@ -42,12 +42,17 @@ class Page:
     source: str
     title: str
     description: str
+    lang: str = "tr"
 
     @property
     def output(self) -> str:
         path = PurePosixPath(self.source)
         name = "index" if path.name == "README.md" else path.stem
         return str(path.with_name(f"{name}.html"))
+
+    @property
+    def og_locale(self) -> str:
+        return "en_US" if self.lang == "en" else "tr_TR"
 
 
 GUIDES = [
@@ -105,7 +110,33 @@ SPECS = [
         "Eczane, kültür sanat, hal fiyatları ve hava kalitesi servis şartnamesi.",
     ),
 ]
-PAGES = GUIDES + SPECS
+CONCEPTS = [
+    Page(
+        "concepts/README.md",
+        "Overview",
+        "Engineering concepts and architecture overview for izmir-open-data-py.",
+        lang="en",
+    ),
+    Page(
+        "concepts/01-architecture-and-lifecycle.md",
+        "Architecture & lifecycle",
+        "Async HTTP client layering, httpx/httpcore connection pooling, and namespace composition.",
+        lang="en",
+    ),
+    Page(
+        "concepts/02-network-security-and-ssrf.md",
+        "Network security & SSRF",
+        "SSRF allowlists, non-global IP blocking, DNS rebinding, IP pinning, redirects, and auth isolation.",
+        lang="en",
+    ),
+    Page(
+        "concepts/03-input-and-output-safety.md",
+        "Input & output safety",
+        "Path traversal protection, iterative URL decoding, segment validation, and CSV formula safety.",
+        lang="en",
+    ),
+]
+PAGES = GUIDES + SPECS + CONCEPTS
 
 
 def slugify(text: str) -> str:
@@ -174,12 +205,18 @@ def render_markdown(page: Page) -> tuple[str, list[tuple[str, str]]]:
 def render_nav(current: Page) -> str:
     base = PurePosixPath(current.output).parent
     lines = []
-    for label, pages in (("Kılavuzlar", GUIDES), ("Servis şartnameleri", SPECS)):
+    for label, pages in (
+        ("Kılavuzlar", GUIDES),
+        ("Servis şartnameleri", SPECS),
+        ("Engineering concepts", CONCEPTS),
+    ):
         lines.append(f"<p>{label}</p><ul>")
         for page in pages:
             active = ' aria-current="page"' if page == current else ""
             href = os.path.relpath(page.output, base)
-            lines.append(f'<li><a href="{href}"{active}>{page.title}</a></li>')
+            lines.append(
+                f'<li><a href="{href}"{active}>{html.escape(page.title)}</a></li>'
+            )
         lines.append("</ul>")
     return "\n".join(lines)
 
@@ -200,7 +237,9 @@ def build_page(page: Page, version: str) -> None:
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(
         TEMPLATE.substitute(
-            title=page.title,
+            lang=page.lang,
+            og_locale=page.og_locale,
+            title=html.escape(page.title, quote=True),
             description=html.escape(page.description, quote=True),
             canonical=BASE_URL + page.output,
             base_url=BASE_URL,
