@@ -153,6 +153,18 @@ CONCEPTS = [
         "Coordinate normalization, WGS84 axis order, RFC 7946 GeoJSON, WKB points, Apache Parquet, and GeoParquet v1.1.0.",
         lang="en",
     ),
+    Page(
+        "concepts/07-mcp-architecture.md",
+        "MCP architecture",
+        "Model Context Protocol over stdio, tool taxonomy, safe serialization, 64 KB response limits, and bounded concurrency.",
+        lang="en",
+    ),
+    Page(
+        "concepts/08-testing-and-contracts.md",
+        "Testing & contracts",
+        "Cross-SDK contract testing, offline testing with respx and MockIzmirClient, mypy type safety, and compatibility.",
+        lang="en",
+    ),
 ]
 PAGES = GUIDES + SPECS + CONCEPTS
 

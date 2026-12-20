@@ -78,7 +78,7 @@ get_dataset(dataset_id)
 
 ## Sınırlar
 
-Bütün MCP araçları (`call_endpoint` ve `get_dataset` dahil) argümanları doğrular ve yanıtı 64 KB ile sınırlar. Sınır aşıldığında araç hata döndürür; `limit` değerini düşürmek veya `fields` ile daha az alan seçmek gerekir. `search_datasets` ve `query_datastore` yanıtları sayfalama için `has_more` ve `next_offset` alanlarını içerir.
+Bütün MCP araçları (`call_endpoint` ve `get_dataset` dahil) argümanları doğrular ve yanıtı 64 KB ile sınırlar. Sınır aşıldığında araç hata döndürür; `limit` değerini düşürmek veya `fields` ile daha az alan seçmek gerekir. `search_datasets` ve `query_datastore` yanıtları sayfalama için `has_more` ve `next_offset` alanlarını içerir. Mimari ayrıntılar, `stdio` akış hijyeni ve serileştirme sınırları için bkz. [MCP architecture](concepts/07-mcp-architecture.md).
 
 | Parametre | Üst sınır |
 | --- | --- |

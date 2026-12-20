@@ -29,6 +29,8 @@ def test_concepts_pages_registered_and_mapped():
     assert "concepts/04-resilience-and-streaming.html" in concept_outputs
     assert "concepts/05-schemas-and-validation.html" in concept_outputs
     assert "concepts/06-geospatial-and-columnar.html" in concept_outputs
+    assert "concepts/07-mcp-architecture.html" in concept_outputs
+    assert "concepts/08-testing-and-contracts.html" in concept_outputs
     for page in build_site.CONCEPTS:
         assert page in build_site.PAGES
 
@@ -57,6 +59,8 @@ def test_build_site_renders_concepts_with_zero_broken_links(tmp_path, monkeypatc
     assert "04-resilience-and-streaming.html" in concepts_index
     assert "05-schemas-and-validation.html" in concepts_index
     assert "06-geospatial-and-columnar.html" in concepts_index
+    assert "07-mcp-architecture.html" in concepts_index
+    assert "08-testing-and-contracts.html" in concepts_index
 
     ssrf_html = (
         temp_site / "concepts" / "02-network-security-and-ssrf.html"
@@ -72,6 +76,8 @@ def test_build_site_renders_concepts_with_zero_broken_links(tmp_path, monkeypatc
     assert "concepts/04-resilience-and-streaming.html" in sitemap
     assert "concepts/05-schemas-and-validation.html" in sitemap
     assert "concepts/06-geospatial-and-columnar.html" in sitemap
+    assert "concepts/07-mcp-architecture.html" in sitemap
+    assert "concepts/08-testing-and-contracts.html" in sitemap
     assert build_site.find_broken_links() == []
 
 
@@ -151,6 +157,14 @@ def test_html_escaping_and_language_metadata(tmp_path, monkeypatch):
     assert '<meta property="og:locale" content="en_US">' in geo_html
     assert "<title>Geospatial &amp; columnar | izmir-open-data-py</title>" in geo_html
     assert "Geospatial & columnar" not in geo_html
+
+    testing_html = (temp_site / "concepts" / "08-testing-and-contracts.html").read_text(
+        encoding="utf-8"
+    )
+    assert '<html lang="en">' in testing_html
+    assert '<meta property="og:locale" content="en_US">' in testing_html
+    assert "<title>Testing &amp; contracts | izmir-open-data-py</title>" in testing_html
+    assert "Testing & contracts" not in testing_html
 
     cbs_html = (temp_site / "specs" / "CBS.html").read_text(encoding="utf-8")
     assert '<html lang="tr">' in cbs_html
