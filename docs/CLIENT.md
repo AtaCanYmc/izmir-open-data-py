@@ -225,7 +225,7 @@ async with IzmirClient(
 
 ## CSV, tarih ve koordinat yardımcıları
 
-`get_csv()`, UTF-8 BOM, tırnak içi ayırıcılar ve tehlikeli alan adı filtresiyle RFC-4180 uyumlu ayrıştırma yapar. `parse_numbers=False` veya `string_columns=[...]` ile belirli sütunlar metin olarak korunabilir.
+`get_csv()`, UTF-8 BOM, tırnak içi ayırıcılar ve tehlikeli alan adı filtresiyle RFC-4180 uyumlu ayrıştırma yapar. Varsayılan olarak yalnızca resmi belediye alan adlarına (`DEFAULT_ALLOWED_CSV_HOSTS`) izin verir; farklı bir kaynak için `IzmirClient(allowed_csv_hosts={...})` veya `get_csv(..., allowed_csv_hosts={...})` verilebilir. `parse_numbers=False` veya `string_columns=[...]` ile belirli sütunlar metin olarak korunabilir.
 
 ```python
 from izmir_open_data import (

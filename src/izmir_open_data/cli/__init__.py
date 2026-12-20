@@ -14,6 +14,7 @@ from rich.table import Table
 
 from izmir_open_data.core.client import IzmirClient
 from izmir_open_data.core.monitoring import check_api_health
+from izmir_open_data.core.security import sanitize_csv_cell
 
 app = typer.Typer(help="Izmir Open Data CLI")
 console = Console()
@@ -55,7 +56,7 @@ def format_csv(items: list[dict[str, Any]]) -> str:
 
     buf = io.StringIO()
     writer = csv.writer(buf, lineterminator="\n")
-    writer.writerow(headers)
+    writer.writerow([sanitize_csv_cell(h) for h in headers])
     for item in items:
         row = []
         for header in headers:
@@ -63,9 +64,9 @@ def format_csv(items: list[dict[str, Any]]) -> str:
             if val is None:
                 row.append("")
             elif isinstance(val, (dict, list)):
-                row.append(json.dumps(val, ensure_ascii=False))
+                row.append(sanitize_csv_cell(json.dumps(val, ensure_ascii=False)))
             else:
-                row.append(str(val))
+                row.append(sanitize_csv_cell(str(val)))
         writer.writerow(row)
     return buf.getvalue().rstrip("\n")
 

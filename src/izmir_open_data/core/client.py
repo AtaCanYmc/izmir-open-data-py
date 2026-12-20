@@ -1,8 +1,8 @@
-import re
 import urllib.parse
 from collections.abc import Iterable
 from typing import Any
 
+import httpcore
 import httpx
 
 from izmir_open_data.core.cache import CacheProvider, MemoryCache
@@ -12,6 +12,18 @@ from izmir_open_data.core.retry import (
     RetryConfig,
     execute_with_retry,
     parse_retry_after,
+)
+from izmir_open_data.core.security import (
+    DEFAULT_ALLOWED_CSV_HOSTS,
+    MAX_REDIRECTS,
+    REDIRECT_STATUS_CODES,
+    SafeNetworkBackend,
+    extract_origin,
+    normalize_hostname,
+    validate_base_url,
+    validate_ckan_action,
+    validate_external_url,
+    validate_relative_path,
 )
 from izmir_open_data.endpoints.afetler import AfetlerEndpoint
 from izmir_open_data.endpoints.bisim import BisimEndpoint
@@ -62,13 +74,24 @@ class IzmirClient:
         cache: bool | CacheProvider | None = None,
         retry: bool | RetryConfig | None = None,
         timeout: float = 30.0,
+        allowed_csv_hosts: Iterable[str] | None = None,
     ):
         self.api_key = api_key
-        self.base_url = base_url
-        self.ckan_base_url = ckan_base_url
-        self.ckan_dump_base_url = ckan_dump_base_url
+        self.base_url = validate_base_url(base_url, "base_url")
+        self.ckan_base_url = validate_base_url(ckan_base_url, "ckan_base_url")
+        self.ckan_dump_base_url = validate_base_url(
+            ckan_dump_base_url, "ckan_dump_base_url"
+        )
         self.retry_config = retry
         self.default_timeout = timeout
+        self.allowed_csv_hosts: frozenset[str] = (
+            frozenset(
+                normalize_hostname(h) for h in allowed_csv_hosts if h and h.strip()
+            )
+            if allowed_csv_hosts is not None
+            else DEFAULT_ALLOWED_CSV_HOSTS
+        )
+        self._auth_origin = extract_origin(self.base_url)
 
         if cache is True:
             self._cache: CacheProvider | None = MemoryCache()
@@ -78,10 +101,19 @@ class IzmirClient:
             self._cache = None
 
         headers = {"User-Agent": "izmir-open-data-py/0.4.1"}  # x-release-please-version
-        if api_key:
-            headers["Authorization"] = f"Bearer {api_key}"
 
-        self._client = httpx.AsyncClient(headers=headers, timeout=timeout)
+        transport = httpx.AsyncHTTPTransport()
+        # ponytail: relies on httpx AsyncHTTPTransport._pool._network_backend; switch to public arg if httpx exposes one.
+        pool = getattr(transport, "_pool", None)
+        if isinstance(pool, httpcore.AsyncConnectionPool):
+            pool._network_backend = SafeNetworkBackend(pool._network_backend)
+
+        self._client = httpx.AsyncClient(
+            headers=headers,
+            timeout=timeout,
+            transport=transport,
+            follow_redirects=False,
+        )
         self._init_endpoints()
 
     @property
@@ -134,27 +166,108 @@ class IzmirClient:
         self.turuncucember = TuruncuCemberEndpoint(self)
         self.tuvalet = TuvaletEndpoint(self)
 
+    def _build_request_headers(
+        self,
+        url: str,
+        headers: dict[str, Any] | None = None,
+        *,
+        strip_auth: bool = False,
+    ) -> dict[str, Any]:
+        req_headers = dict(headers) if headers else {}
+        if strip_auth:
+            for key in list(req_headers.keys()):
+                if key.lower() == "authorization":
+                    del req_headers[key]
+        if (
+            self.api_key
+            and extract_origin(url) == self._auth_origin
+            and not any(k.lower() == "authorization" for k in req_headers)
+        ):
+            req_headers["Authorization"] = f"Bearer {self.api_key}"
+        return req_headers
+
     async def fetch_raw(
         self,
         url: str,
         method: str = "GET",
         *,
         timeout: float | None = None,
+        allowed_hosts: Iterable[str] | None = None,
+        max_redirects: int = MAX_REDIRECTS,
         **kwargs: Any,
     ) -> httpx.Response:
-        """Execute a raw HTTP request with normalized TimeoutError and NetworkError wrapping."""
+        """Execute a raw HTTP request with origin-scoped auth, redirect revalidation, and normalized errors."""
         effective_timeout = self.default_timeout if timeout is None else timeout
-        try:
-            return await self._client.request(
-                method, url, timeout=effective_timeout, **kwargs
+        current_url = url
+        current_method = method
+        req_kwargs = dict(kwargs)
+        req_kwargs.pop("follow_redirects", None)
+        base_headers = dict(req_kwargs.pop("headers", None) or {})
+        prev_origin = extract_origin(current_url)
+
+        for redirects_followed in range(max_redirects + 1):
+            current_origin = extract_origin(current_url)
+            req_headers = self._build_request_headers(
+                current_url,
+                base_headers,
+                strip_auth=(redirects_followed > 0 and current_origin != prev_origin),
             )
-        except httpx.TimeoutException as exc:
-            raise TimeoutError(
-                effective_timeout * 1000.0,
-                url=url,
-            ) from exc
-        except httpx.RequestError as exc:
-            raise NetworkError(f"Ağ hatası: {exc}", url=url) from exc
+            try:
+                response = await self._client.request(
+                    current_method,
+                    current_url,
+                    timeout=effective_timeout,
+                    headers=req_headers,
+                    follow_redirects=False,
+                    **req_kwargs,
+                )
+            except httpx.TimeoutException as exc:
+                raise TimeoutError(
+                    effective_timeout * 1000.0,
+                    url=current_url,
+                ) from exc
+            except httpx.RequestError as exc:
+                raise NetworkError(f"Ağ hatası: {exc}", url=current_url) from exc
+
+            if (
+                response.status_code in REDIRECT_STATUS_CODES
+                and "location" in response.headers
+            ):
+                if redirects_followed >= max_redirects:
+                    await response.aclose()
+                    raise APIError(
+                        f"Too many redirects ({max_redirects})",
+                        response.status_code,
+                        url=current_url,
+                    )
+
+                next_url = urllib.parse.urljoin(
+                    current_url, response.headers["location"]
+                )
+                redirect_allowlist = (
+                    allowed_hosts
+                    if allowed_hosts is not None
+                    else ({current_origin[1]} | self.allowed_csv_hosts)
+                )
+                await response.aclose()
+                validate_external_url(next_url, allowed_hosts=redirect_allowlist)
+
+                if response.status_code == 303 and current_method.upper() not in (
+                    "GET",
+                    "HEAD",
+                ):
+                    current_method = "GET"
+                    req_kwargs.pop("content", None)
+                    req_kwargs.pop("data", None)
+                    req_kwargs.pop("json", None)
+                req_kwargs.pop("params", None)
+                prev_origin = current_origin
+                current_url = next_url
+                continue
+
+            return response
+
+        raise APIError(f"Too many redirects ({max_redirects})", url=current_url)
 
     async def get(
         self,
@@ -165,16 +278,10 @@ class IzmirClient:
         use_cache: bool = True,
     ) -> Any:
         """Standard API fetch with cache, retry, and path traversal protection."""
-        normalized_path = path.lstrip("/")
-        unquoted = urllib.parse.unquote(normalized_path)
-        if (
-            ".." in unquoted
-            or re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*:", unquoted)
-            or unquoted.startswith("//")
-        ):
-            raise ValueError(f"Geçersiz veya güvensiz istek yolu: {path}")
-
+        normalized_path = validate_relative_path(path)
         url = f"{self.base_url.rstrip('/')}/{normalized_path}"
+        if extract_origin(url) != extract_origin(self.base_url):
+            raise ValueError(f"Geçersiz veya güvensiz istek yolu: {path}")
         cache_key = f"GET:{url}"
 
         if self._cache and use_cache:
@@ -223,16 +330,10 @@ class IzmirClient:
         use_cache: bool = True,
     ) -> Any:
         """Fetch from CKAN API with cache, retry, and safety protections."""
-        clean_action = action.lstrip("/")
-        unquoted_action = urllib.parse.unquote(clean_action)
-        if (
-            ".." in unquoted_action
-            or re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*:", unquoted_action)
-            or unquoted_action.startswith("//")
-        ):
-            raise ValueError(f"Geçersiz veya güvensiz CKAN aksiyonu: {action}")
-
+        clean_action = validate_ckan_action(action)
         url = f"{self.ckan_base_url.rstrip('/')}/{clean_action}"
+        if extract_origin(url) != extract_origin(self.ckan_base_url):
+            raise ValueError(f"Geçersiz veya güvensiz CKAN aksiyonu: {action}")
         query_params = params or {}
 
         # Prepare cache key including sorted query params
@@ -313,7 +414,10 @@ class IzmirClient:
         use_cache: bool = True,
     ) -> Any:
         """Fetch from CKAN Dump API with URL encoding."""
-        clean_id = urllib.parse.quote(resource_id.strip(), safe="")
+        stripped_id = resource_id.strip()
+        if not stripped_id:
+            raise ValueError("Geçersiz veya boş resource_id.")
+        clean_id = urllib.parse.quote(stripped_id, safe="")
         url = f"{self.ckan_dump_base_url.rstrip('/')}/{clean_id}?format=json"
         cache_key = f"DUMP:{url}"
 
@@ -363,13 +467,13 @@ class IzmirClient:
         string_columns: Iterable[str] | None = None,
         timeout: float | None = None,
         use_cache: bool = True,
+        allowed_csv_hosts: Iterable[str] | None = None,
     ) -> list[dict[str, Any]]:
-        """Fetch and parse CSV data with RFC-4180, BOM, and prototype-pollution protection."""
-        parsed = urllib.parse.urlparse(url)
-        if parsed.scheme not in ("http", "https"):
-            raise ValueError(
-                "CSV istekleri yalnızca HTTP veya HTTPS şemalarını destekler."
-            )
+        """Fetch and parse CSV data with RFC-4180, BOM, SSRF, and prototype-pollution protection."""
+        effective_hosts = (
+            self.allowed_csv_hosts if allowed_csv_hosts is None else allowed_csv_hosts
+        )
+        validate_external_url(url, allowed_hosts=effective_hosts)
 
         str_cols_key = (
             ",".join(sorted(set(string_columns))) if string_columns is not None else ""
@@ -383,7 +487,9 @@ class IzmirClient:
 
         async def _fetch():
             response = await self.fetch_raw(
-                url, timeout=30.0 if timeout is None else timeout
+                url,
+                timeout=30.0 if timeout is None else timeout,
+                allowed_hosts=effective_hosts,
             )
             if not response.is_success:
                 raise APIError(

@@ -116,6 +116,7 @@ class MockIzmirClient(IzmirClient):
         string_columns: Iterable[str] | None = None,
         timeout: float | None = None,
         use_cache: bool = True,
+        allowed_csv_hosts: Iterable[str] | None = None,
     ) -> list[dict[str, Any]]:
         self.recorded_calls.append({"type": "csv", "url": url})
         if self.simulate_error:

@@ -33,6 +33,7 @@ from .core.monitoring import (
 )
 from .core.parquet import read_parquet, to_geoparquet, to_parquet
 from .core.retry import RetryConfig, execute_with_retry, parse_retry_after
+from .core.security import DEFAULT_ALLOWED_CSV_HOSTS, sanitize_csv_cell
 from .core.stream import (
     paginate_datastore,
     paginate_packages,
@@ -59,6 +60,8 @@ __all__ = [
     "MemoryCache",
     "CacheProvider",
     "RetryConfig",
+    "DEFAULT_ALLOWED_CSV_HOSTS",
+    "sanitize_csv_cell",
     "execute_with_retry",
     "parse_retry_after",
     "parse_csv_records",

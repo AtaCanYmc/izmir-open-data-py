@@ -7,6 +7,12 @@ from typing import TYPE_CHECKING, Any, TypeVar
 
 from izmir_open_data.core.csv_utils import parse_csv_row
 from izmir_open_data.core.exceptions import APIError
+from izmir_open_data.core.security import (
+    MAX_REDIRECTS,
+    REDIRECT_STATUS_CODES,
+    extract_origin,
+    validate_external_url,
+)
 
 if TYPE_CHECKING:
     from izmir_open_data.core.client import IzmirClient
@@ -160,46 +166,78 @@ async def stream_csv_rows(
     parse_numbers: bool = True,
     string_columns: Iterable[str] | None = None,
     timeout: float = 30.0,
+    allowed_csv_hosts: Iterable[str] | None = None,
 ) -> AsyncIterator[dict[str, Any]]:
     """Stream large municipal CSV files line by line without loading the full file into memory."""
-    parsed = urllib.parse.urlparse(url)
-    if parsed.scheme not in ("http", "https"):
-        raise ValueError("CSV istekleri yalnızca HTTP veya HTTPS şemalarını destekler.")
+    effective_hosts = (
+        client.allowed_csv_hosts if allowed_csv_hosts is None else allowed_csv_hosts
+    )
+    validate_external_url(url, allowed_hosts=effective_hosts)
 
     str_cols = set(string_columns) if string_columns is not None else None
     headers: list[str] | None = None
     yielded = 0
+    current_url = url
 
-    async with client._client.stream("GET", url, timeout=timeout) as response:
-        if not response.is_success:
-            raise APIError(
-                f"CSV API response error: {response.status_code}",
-                response.status_code,
-                url=url,
-            )
+    for redirects_followed in range(MAX_REDIRECTS + 1):
+        req_headers: dict[str, str] = {}
+        if client.api_key and extract_origin(current_url) == client._auth_origin:
+            req_headers["Authorization"] = f"Bearer {client.api_key}"
 
-        async for raw_line in response.aiter_lines():
-            line = raw_line.rstrip("\r")
-            if not line.strip():
+        async with client._client.stream(
+            "GET",
+            current_url,
+            timeout=timeout,
+            headers=req_headers,
+            follow_redirects=False,
+        ) as response:
+            if (
+                response.status_code in REDIRECT_STATUS_CODES
+                and "location" in response.headers
+            ):
+                if redirects_followed >= MAX_REDIRECTS:
+                    raise APIError(
+                        f"Too many redirects ({MAX_REDIRECTS})",
+                        response.status_code,
+                        url=current_url,
+                    )
+                next_url = urllib.parse.urljoin(
+                    current_url, response.headers["location"]
+                )
+                validate_external_url(next_url, allowed_hosts=effective_hosts)
+                current_url = next_url
                 continue
-            if headers is None:
-                clean = line[1:] if line.startswith("\ufeff") else line
-                headers = [
-                    cell.strip()
-                    for cell in next(csv.reader([clean], delimiter=delimiter))
-                ]
-                continue
 
-            values = next(csv.reader([line], delimiter=delimiter))
-            yield parse_csv_row(
-                values,
-                headers,
-                parse_numbers=parse_numbers,
-                string_columns=str_cols,
-            )
-            yielded += 1
-            if max_rows is not None and yielded >= max_rows:
-                return
+            if not response.is_success:
+                raise APIError(
+                    f"CSV API response error: {response.status_code}",
+                    response.status_code,
+                    url=current_url,
+                )
+
+            async for raw_line in response.aiter_lines():
+                line = raw_line.rstrip("\r")
+                if not line.strip():
+                    continue
+                if headers is None:
+                    clean = line[1:] if line.startswith("\ufeff") else line
+                    headers = [
+                        cell.strip()
+                        for cell in next(csv.reader([clean], delimiter=delimiter))
+                    ]
+                    continue
+
+                values = next(csv.reader([line], delimiter=delimiter))
+                yield parse_csv_row(
+                    values,
+                    headers,
+                    parse_numbers=parse_numbers,
+                    string_columns=str_cols,
+                )
+                yielded += 1
+                if max_rows is not None and yielded >= max_rows:
+                    return
+            return
 
 
 async def stream_datastore_ndjson(
