@@ -105,11 +105,16 @@ class CKANQueryBuilder:
         max_records: int | float = math.inf,
     ) -> AsyncIterator[list[dict[str, Any]]]:
         """Stream matching records batch by batch."""
+        if batch_size <= 0:
+            raise ValueError("batch_size must be positive")
         current_offset = self.record_offset
         total_retrieved = 0
 
         while total_retrieved < max_records:
-            current_limit = int(min(batch_size, max_records - total_retrieved))
+            remaining = max_records - total_retrieved
+            current_limit = int(min(batch_size, remaining))
+            if current_limit <= 0:
+                break
             clone = CKANQueryBuilder(self._client, self.resource_id)
             clone.field_filters = dict(self.field_filters)
             clone.search_filter = self.search_filter
@@ -124,13 +129,18 @@ class CKANQueryBuilder:
             records = res.get("records", []) if isinstance(res, dict) else []
             if not records:
                 break
+            if len(records) > remaining:
+                records = records[: int(remaining)]
 
             yield records
             total_retrieved += len(records)
             current_offset += len(records)
-            total = res.get("total", 0) if isinstance(res, dict) else 0
+            total = res.get("total")
 
-            if len(records) < current_limit or current_offset >= total:
+            if isinstance(total, int) and not isinstance(total, bool) and total >= 0:
+                if current_offset >= total:
+                    break
+            elif len(records) < current_limit:
                 break
 
     async def stream(
