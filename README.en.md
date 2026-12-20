@@ -41,43 +41,9 @@ Modern, asynchronous Python client library, terminal CLI utility, and Model Cont
 
 The library provides a unified asynchronous client layer for applications, terminal users, and AI agents. The underlying engine uses `httpx` for REST endpoints, CKAN Datastore queries, and GIS web services.
 
-```mermaid
-flowchart TD
-    subgraph Consumers["Client and Consumer Layer"]
-        Apps["Python Applications (FastAPI, Django, Scripts)"]
-        DataScience["Data Science (Pandas, Polars, DuckDB)"]
-        CLI["izmir-data (Terminal CLI)"]
-        LLM["AI Agents / Claude Desktop (izmir-mcp)"]
-    end
+![System architecture connecting Python apps, data science tools, izmir-data CLI, and MCP agents through the core client to municipal web, CKAN, GIS, and CSV services.](docs/diagrams/architecture-en.svg)
 
-    subgraph Core["Core Library (izmir-open-data-py)"]
-        API["IzmirClient / IzmirAPI"]
-        Cache["MemoryCache (TTL & FIFO)"]
-        Retry["Retry Middleware (Jitter & Backoff)"]
-        DataExport["Export Engine (Parquet, GeoParquet, Stream)"]
-        Modules["Service Namespaces (eshot, bisim, izsu, ckan, tuvalet, itfaiye)"]
-    end
-
-    subgraph Upstream["Municipality Open Data Infrastructure"]
-        OpenAPI["Municipality Web Services (acikveri.bizizmir.com)"]
-        CKAN["CKAN Datastore API (api/3/action)"]
-        CBS["GIS Spatial Services"]
-        CSV["Bulk Dataset Feeds (CSV)"]
-    end
-
-    Apps -->|"Import"| API
-    DataScience -->|"DataFrames & Parquet"| DataExport
-    CLI -->|"Command Execution"| API
-    LLM -->|"stdio JSON-RPC"| API
-    API --> Cache
-    API --> Retry
-    API --> DataExport
-    API --> Modules
-    Modules -->|"HTTPS GET"| OpenAPI
-    Modules -->|"Datastore Queries"| CKAN
-    Modules -->|"GIS Queries"| CBS
-    Modules -->|"CSV Streaming"| CSV
-```
+Editable diagram source: [architecture-en.html](docs/diagrams/architecture-en.html).
 
 ---
 

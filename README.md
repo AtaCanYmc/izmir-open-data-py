@@ -41,43 +41,9 @@
 
 Kütüphane; uygulama kodları, komut satırı kullanıcıları ve yapay zeka ajanları için ortak bir asenkron istemci katmanı sunar. `httpx` tabanlı HTTP motoru REST servislerine, CKAN Datastore API'sine ve CBS veri kaynaklarına bağlanır.
 
-```mermaid
-flowchart TD
-    subgraph Consumers["İstemci ve Tüketici Katmanı"]
-        Apps["Python Uygulamaları (FastAPI, Django, Scriptler)"]
-        DataScience["Veri Bilimi (Pandas, Polars, DuckDB)"]
-        CLI["izmir-data (Terminal CLI)"]
-        LLM["AI Ajanları / Claude Desktop (izmir-mcp)"]
-    end
+![İzmir Açık Veri Python uygulamalarını, veri bilimi araçlarını, izmir-data CLI'ı ve MCP ajanlarını çekirdek istemci ile belediye veri servislerine bağlayan sistem mimarisi.](docs/diagrams/architecture-tr.svg)
 
-    subgraph Core["Çekirdek Kütüphane (izmir-open-data-py)"]
-        API["IzmirClient / IzmirAPI"]
-        Cache["MemoryCache (TTL & FIFO)"]
-        Retry["Retry Middleware (Jitter & Backoff)"]
-        DataExport["Dışa Aktarım (Parquet, GeoParquet, Stream)"]
-        Modules["Servis Modülleri (eshot, bisim, izsu, ckan, tuvalet, itfaiye)"]
-    end
-
-    subgraph Upstream["İzmir Büyükşehir Belediyesi Açık Veri Altyapısı"]
-        OpenAPI["Belediye Web Servisleri (acikveri.bizizmir.com)"]
-        CKAN["CKAN Datastore API (api/3/action)"]
-        CBS["CBS Coğrafi Veri Servisleri"]
-        CSV["Toplu Veri Setleri (CSV)"]
-    end
-
-    Apps -->|"Import"| API
-    DataScience -->|"DataFrames & Parquet"| DataExport
-    CLI -->|"Komut Yürütme"| API
-    LLM -->|"stdio JSON-RPC"| API
-    API --> Cache
-    API --> Retry
-    API --> DataExport
-    API --> Modules
-    Modules -->|"HTTPS GET"| OpenAPI
-    Modules -->|"Datastore Sorguları"| CKAN
-    Modules -->|"CBS Sorguları"| CBS
-    Modules -->|"CSV Akış Çözümleme"| CSV
-```
+Düzenlenebilir diyagram kaynağı: [architecture-tr.html](docs/diagrams/architecture-tr.html).
 
 ---
 
