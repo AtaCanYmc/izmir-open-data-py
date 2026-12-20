@@ -1,5 +1,5 @@
 import asyncio
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 import respx
@@ -69,6 +69,15 @@ def test_is_retryable_error():
     assert is_retryable_error(APIError("CKAN Error: 500"), status_codes) is False
     assert (
         is_retryable_error(APIError("Transient", retryable=True), status_codes) is True
+    )
+    # A status-bearing APIError must still respect the configured status list.
+    assert is_retryable_error(err503, [409]) is False
+    assert (
+        is_retryable_error(APIError("Unavailable", 503, retryable=True), [409]) is False
+    )
+    assert is_retryable_error(APIError("Conflict", 409), [409]) is True
+    assert (
+        is_retryable_error(APIError("Conflict", 409, retryable=False), [409]) is False
     )
 
 
@@ -163,16 +172,51 @@ async def test_execute_with_retry_non_retryable():
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("config", "retryable", "expected_calls"),
+    [
+        pytest.param(None, None, 1, id="default"),
+        pytest.param(
+            RetryConfig(status_codes=[409], base_delay_ms=0), None, 2, id="configured"
+        ),
+        pytest.param(
+            RetryConfig(status_codes=[409], base_delay_ms=0), False, 1, id="override"
+        ),
+    ],
+)
+async def test_execute_with_retry_conflict(config, retryable, expected_calls):
+    error = APIError("Conflict", status_code=409, retryable=retryable)
+    assert error.retryable is False
+    operation = AsyncMock(side_effect=[error, {"success": True}])
+
+    if expected_calls == 1:
+        with pytest.raises(APIError) as exc_info:
+            await execute_with_retry(operation, config)
+        assert exc_info.value is error
+    else:
+        assert await execute_with_retry(operation, config) == {"success": True}
+
+    assert operation.await_count == expected_calls
+
+
+@pytest.mark.asyncio
 @respx.mock
-async def test_client_retry_integration():
+@pytest.mark.parametrize(
+    ("status", "config"),
+    [
+        (502, RetryConfig(retries=2, base_delay_ms=5, max_delay_ms=20)),
+        (409, RetryConfig(retries=2, base_delay_ms=0, status_codes=[409])),
+    ],
+)
+async def test_client_retry_integration(status, config):
     respx.get("https://openapi.izmir.bel.tr/api/flaky").mock(
         side_effect=[
-            Response(502),
+            Response(status),
             Response(200, json={"ok": True}),
         ]
     )
 
-    client = IzmirClient(retry=RetryConfig(retries=2, base_delay_ms=5, max_delay_ms=20))
+    client = IzmirClient(retry=config)
     result = await client.get("flaky")
     assert result == {"ok": True}
     await client.close()

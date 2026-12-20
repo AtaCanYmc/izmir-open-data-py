@@ -45,6 +45,8 @@ class APIError(IzmirDataError):
         self.is_client_error = is_client_error
         self.is_server_error = is_server_error
         self.retry_after_ms = retry_after_ms
+        # Preserve the caller's override separately from the inferred default.
+        self._retryable_override = retryable
         self.retryable = default_retryable if retryable is None else retryable
 
     @property

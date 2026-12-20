@@ -90,7 +90,7 @@ def is_retryable_error(error: Any, retry_status_codes: list[int]) -> bool:
         return False
 
     if isinstance(error, APIError):
-        if error.retryable is False:
+        if error._retryable_override is False:
             return False
         if error.status_code is not None:
             return error.status_code in retry_status_codes
