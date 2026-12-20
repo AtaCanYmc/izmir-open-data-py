@@ -48,8 +48,6 @@ No planned feature is ever described as implemented.
 
 ## Concept Guides
 
-### Available Now (Phases 1 & 2)
-
 | Guide | Topics Covered | Prerequisites |
 | --- | --- | --- |
 | [01. Client Architecture & Async Lifecycle](01-architecture-and-lifecycle.md) | `asyncio`, `httpx`/`httpcore` layering, 35 endpoint namespaces, connection pooling, backward compatibility | None |
@@ -58,15 +56,13 @@ No planned feature is ever described as implemented.
 | [04. Resilience, Caching, Pagination & Streaming](04-resilience-and-streaming.md) | Timeouts, typed errors, exponential backoff with jitter, `Retry-After`, TTL/FIFO caching, async generators, health probes | [01](01-architecture-and-lifecycle.md) |
 | [05. Data Validation, Pydantic v2 & Schema Resilience](05-schemas-and-validation.md) | Pydantic v2 `TypeAdapter`, `AliasChoices`, `by_alias` serialization, defensive coercion, hybrid raw-vs-typed API design, date normalization, RFC-4180 CSV | [01](01-architecture-and-lifecycle.md) |
 | [06. Geospatial Processing & Columnar Storage](06-geospatial-and-columnar.md) | Coordinates, WGS84/CRS, axis order, RFC 7946 GeoJSON, WKB Point binary layout, Parquet & GeoParquet v1.1.0 | [05](05-schemas-and-validation.md) |
-
-### Planned Guides (Phase 3)
-
-- `07. MCP Server Architecture & LLM Safety Boundaries` *(Planned — Phase 3)*: Model Context Protocol, `stdio` JSON-RPC framing, tool taxonomy, cycle-safe serialization, 64 KB response cap, bounded concurrency.
-- `08. Contract Testing, Offline Testing & Type Safety` *(Planned — Phase 3)*: cross-SDK contract testing (`specs/api-contract.v1.json`), `respx` vs `MockIzmirClient`, static typing with `mypy`, compatibility discipline.
+| [07. MCP Server Architecture & LLM Safety Boundaries](07-mcp-architecture.md) | Model Context Protocol, `stdio` JSON-RPC framing, tool taxonomy, cycle-safe serialization, 64 KB response cap, bounded concurrency | [01](01-architecture-and-lifecycle.md), [03](03-input-and-output-safety.md), [05](05-schemas-and-validation.md) |
+| [08. Contract Testing, Offline Testing & Type Safety](08-testing-and-contracts.md) | Cross-SDK contract testing (`specs/api-contract.v1.json`), `respx` vs. `MockIzmirClient`, static typing with `mypy`, compatibility discipline | [01](01-architecture-and-lifecycle.md), [05](05-schemas-and-validation.md) |
 
 ## Recommended Reading Tracks
 
-- **New contributor onboarding:** [01. Architecture](01-architecture-and-lifecycle.md) → [05. Schemas](05-schemas-and-validation.md) → [04. Resilience & Streaming](04-resilience-and-streaming.md) *(then 08 once published)*.
-- **Security review:** [01. Architecture](01-architecture-and-lifecycle.md) → [02. Network Security](02-network-security-and-ssrf.md) → [03. Input & Output Safety](03-input-and-output-safety.md) → [SECURITY.md](../../SECURITY.md).
+- **New contributor onboarding:** [01. Architecture](01-architecture-and-lifecycle.md) → [05. Schemas](05-schemas-and-validation.md) → [04. Resilience & Streaming](04-resilience-and-streaming.md) → [08. Testing & Contracts](08-testing-and-contracts.md).
+- **Security review:** [01. Architecture](01-architecture-and-lifecycle.md) → [02. Network Security](02-network-security-and-ssrf.md) → [03. Input & Output Safety](03-input-and-output-safety.md) → [07. MCP Architecture](07-mcp-architecture.md) → [SECURITY.md](../../SECURITY.md).
 - **Data engineering & GIS:** [01. Architecture](01-architecture-and-lifecycle.md) → [05. Schemas & CSV](05-schemas-and-validation.md) → [04. Streaming](04-resilience-and-streaming.md) → [06. Geospatial & Columnar](06-geospatial-and-columnar.md).
-- **Adding a new endpoint:** [01. Architecture](01-architecture-and-lifecycle.md) → [03. Input & Output Safety](03-input-and-output-safety.md) → [05. Schemas](05-schemas-and-validation.md) → [CONTRIBUTING.md](../../CONTRIBUTING.md).
+- **AI / MCP integration:** [01. Architecture](01-architecture-and-lifecycle.md) → [03. Input & Output Safety](03-input-and-output-safety.md) → [05. Schemas](05-schemas-and-validation.md) → [07. MCP Architecture](07-mcp-architecture.md).
+- **Adding a new endpoint:** [01. Architecture](01-architecture-and-lifecycle.md) → [03. Input & Output Safety](03-input-and-output-safety.md) → [05. Schemas](05-schemas-and-validation.md) → [08. Testing & Contracts](08-testing-and-contracts.md) → [CONTRIBUTING.md](../../CONTRIBUTING.md).
