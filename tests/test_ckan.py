@@ -1,3 +1,5 @@
+import json
+
 import pytest
 import respx
 from httpx import Response
@@ -94,6 +96,112 @@ async def test_ckan_query_fetch_all():
     assert records == [{"id": 1}, {"id": 2}, {"id": 3}]
     assert call_count == 2
     await client.close()
+
+
+@pytest.mark.parametrize(
+    ("pages", "metadata", "max_records", "expected", "requests"),
+    [
+        pytest.param(
+            [[5, 6], [7]], {}, 10, [5, 6, 7], [(5, 2), (7, 2)], id="missing-total"
+        ),
+        pytest.param(
+            [[5, 6], []], {"total": None}, 10, [5, 6], [(5, 2), (7, 2)], id="null-total"
+        ),
+        pytest.param(
+            [[5, 6], [7]],
+            {"total": False},
+            10,
+            [5, 6, 7],
+            [(5, 2), (7, 2)],
+            id="invalid-total",
+        ),
+        pytest.param(
+            [[5], [6, 7]],
+            {"total": 8},
+            10,
+            [5, 6, 7],
+            [(5, 2), (6, 2)],
+            id="short-page",
+        ),
+        pytest.param(
+            [[5], []], {"total": 10}, 10, [5], [(5, 2), (6, 2)], id="empty-page"
+        ),
+        pytest.param(
+            [[5, 6], [7, 8]],
+            {"total": 10},
+            3,
+            [5, 6, 7],
+            [(5, 2), (7, 1)],
+            id="oversized-page",
+        ),
+        pytest.param([], {"total": 10}, 0, [], [], id="zero-records"),
+        pytest.param(
+            [[5, 6, 7], [8]],
+            {"total": 9},
+            4,
+            [5, 6, 7, 8],
+            [(5, 2), (8, 1)],
+            id="oversized-within-cap",
+        ),
+    ],
+)
+@respx.mock(assert_all_called=False)
+async def test_ckan_query_fetch_all_bounds(
+    pages, metadata, max_records, expected, requests, respx_mock
+):
+    route = respx_mock.get(
+        "https://acikveri.bizizmir.com/api/3/action/datastore_search"
+    ).mock(
+        side_effect=[
+            Response(
+                200,
+                json={
+                    "success": True,
+                    "result": {"records": [{"id": value} for value in ids], **metadata},
+                },
+            )
+            for ids in pages
+        ]
+    )
+
+    async with IzmirClient() as client:
+        query = (
+            client.ckan.query("res-all")
+            .offset(5)
+            .where("city", "Izmir")
+            .search("test")
+            .sort("id")
+            .fields(["id"])
+        )
+        records = await query.fetch_all(batch_size=2, max_records=max_records)
+        assert query.record_offset == 5
+
+    assert [record["id"] for record in records] == expected
+    assert [
+        (int(call.request.url.params["offset"]), int(call.request.url.params["limit"]))
+        for call in route.calls
+    ] == requests
+    for call in route.calls:
+        params = call.request.url.params
+        assert params["resource_id"] == "res-all"
+        assert params["q"] == "test"
+        assert json.loads(params["filters"]) == {"city": "Izmir"}
+        assert params["sort"] == "id asc"
+        assert params["fields"] == "id"
+
+
+@pytest.mark.parametrize("batch_size", [0, -1])
+@respx.mock(assert_all_called=False)
+async def test_ckan_query_invalid_batch_size(batch_size, respx_mock):
+    route = respx_mock.get(
+        "https://acikveri.bizizmir.com/api/3/action/datastore_search"
+    ).mock(
+        return_value=Response(200, json={"success": True, "result": {"records": []}})
+    )
+    async with IzmirClient() as client:
+        with pytest.raises(ValueError, match="batch_size"):
+            await client.ckan.query("res-all").fetch_all(batch_size=batch_size)
+    assert not route.called
 
 
 @pytest.mark.asyncio

@@ -139,6 +139,106 @@ async def test_stream_csv_rows_and_ndjson_and_pagination():
     assert [json.loads(line) for line in ndjson_lines] == [{"_id": 1}, {"_id": 2}]
 
 
+@pytest.mark.parametrize(
+    ("paginate", "action", "record_key", "total_key", "offset_key", "limit_key"),
+    [
+        (paginate_packages, "package_search", "results", "count", "start", "rows"),
+        (paginate_datastore, "datastore_search", "records", "total", "offset", "limit"),
+    ],
+)
+@pytest.mark.parametrize(
+    ("pages", "total", "caps", "expected", "requests"),
+    [
+        pytest.param(
+            [[5, 6], [7]], None, {}, [[5, 6], [7]], [(5, 2), (7, 2)], id="missing-total"
+        ),
+        pytest.param(
+            [[5, 6], []], False, {}, [[5, 6]], [(5, 2), (7, 2)], id="invalid-total"
+        ),
+        pytest.param(
+            [[5], [6, 7]], 8, {}, [[5], [6, 7]], [(5, 2), (6, 2)], id="short-page"
+        ),
+        pytest.param([[5], []], 10, {}, [[5]], [(5, 2), (6, 2)], id="empty-page"),
+        pytest.param(
+            [[5, 6], [7, 8]],
+            10,
+            {"max_items": 3},
+            [[5, 6], [7]],
+            [(5, 2), (7, 1)],
+            id="oversized-page",
+        ),
+        pytest.param([[5, 6]], 10, {"max_pages": 1}, [[5, 6]], [(5, 2)], id="page-cap"),
+        pytest.param([], 10, {"max_items": 0}, [], [], id="zero-items"),
+        pytest.param([], 10, {"max_pages": 0}, [], [], id="zero-pages"),
+        pytest.param(
+            [[5, 6, 7], [8]],
+            9,
+            {"max_items": 4},
+            [[5, 6, 7], [8]],
+            [(5, 2), (8, 1)],
+            id="oversized-within-cap",
+        ),
+    ],
+)
+@respx.mock(assert_all_called=False)
+async def test_ckan_pagination_bounds(
+    paginate,
+    action,
+    record_key,
+    total_key,
+    offset_key,
+    limit_key,
+    pages,
+    total,
+    caps,
+    expected,
+    requests,
+    respx_mock,
+):
+    responses = []
+    for ids in pages:
+        result = {record_key: [{"id": value} for value in ids]}
+        if total is not None:
+            result[total_key] = total
+        responses.append(httpx.Response(200, json={"success": True, "result": result}))
+
+    route = respx_mock.get(f"https://acikveri.bizizmir.com/api/3/action/{action}").mock(
+        side_effect=responses
+    )
+    options = {"sort": "id asc"}
+    if action == "package_search":
+        options["fq"] = "organization:izmir"
+    else:
+        options.update(q="test", filters={"city": "Izmir"}, fields=["id"])
+
+    async with IzmirClient() as client:
+        batches = [
+            [record["id"] for record in batch]
+            async for batch in paginate(
+                client, "test", page_size=2, start_offset=5, **caps, **options
+            )
+        ]
+
+    assert batches == expected
+    assert [
+        (
+            int(call.request.url.params[offset_key]),
+            int(call.request.url.params[limit_key]),
+        )
+        for call in route.calls
+    ] == requests
+    for call in route.calls:
+        params = call.request.url.params
+        assert params["sort"] == "id asc"
+        assert params["q"] == "test"
+        if action == "package_search":
+            assert params["fq"] == "organization:izmir"
+        else:
+            assert params["resource_id"] == "test"
+            assert json.loads(params["filters"]) == {"city": "Izmir"}
+            assert params["fields"] == "id"
+
+
 @respx.mock
 def test_cli_health_command():
     respx.get("https://openapi.izmir.bel.tr/api/ibb/nobetcieczaneler").mock(

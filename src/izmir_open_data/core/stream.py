@@ -94,14 +94,19 @@ async def paginate_packages(
         batch = res.get("results", []) if isinstance(res, dict) else []
         if not batch:
             break
+        if max_items is not None:
+            batch = batch[:remaining]
 
         yield batch
         pages_fetched += 1
         total_yielded += len(batch)
         offset += len(batch)
 
-        count = res.get("count", 0) if isinstance(res, dict) else 0
-        if len(batch) < rows or (isinstance(count, int) and offset >= count):
+        count = res.get("count")
+        if isinstance(count, int) and not isinstance(count, bool) and count >= 0:
+            if offset >= count:
+                break
+        elif len(batch) < rows:
             break
 
 
@@ -146,14 +151,19 @@ async def paginate_datastore(
         batch = res.get("records", []) if isinstance(res, dict) else []
         if not batch:
             break
+        if max_items is not None:
+            batch = batch[:remaining]
 
         yield batch
         pages_fetched += 1
         total_yielded += len(batch)
         offset += len(batch)
 
-        total = res.get("total") if isinstance(res, dict) else None
-        if len(batch) < limit or (isinstance(total, int) and offset >= total):
+        total = res.get("total")
+        if isinstance(total, int) and not isinstance(total, bool) and total >= 0:
+            if offset >= total:
+                break
+        elif len(batch) < limit:
             break
 
 

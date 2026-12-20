@@ -153,7 +153,7 @@ The following limitations remain open for upcoming streaming and monitoring PRs:
 
 - **Retry config default discrepancy:** `IzmirClient(retry=None)` disables retries while calling `execute_with_retry(op, None)` directly uses `DEFAULT_RETRY_CONFIG`.
 - **`stream_csv_rows()` limitations:** Parses line-by-line with `csv.reader([line])` (breaking RFC-4180 multi-line quoted cells), yields 1 row when `max_rows=0`, and calls private `client._client.stream()` directly—bypassing `fetch_raw()`'s `TimeoutError`/`NetworkError` wrapping and retry layer.
-- **`CKANQueryBuilder.stream_batches()` limitations:** Defaults a missing `"total"` key to `0` (stopping after page 1), does not guard `batch_size <= 0`, and does not slice server-overshot batches to `max_records`.
+- **CKAN automatic pagination:** `paginate_packages()`, `paginate_datastore()`, and `CKANQueryBuilder.stream_batches()` advance by the number of returned records and continue through short pages when a valid total indicates more records. Without a valid total, a short page ends the scan. Empty pages always terminate, record caps are enforced even when the server returns too many records, and the query builder rejects non-positive batch sizes. Upstream changes or repeated pages can still cause duplicate or missing records; callers can bound scans with record or page limits.
 - **Health probe limitations:** `DEFAULT_HEALTH_PROBES` do not pass `use_cache=False`, `asyncio.wait_for()` timeouts report `error_code="ERROR"` instead of `"TIMEOUT"`, and empty list responses report `"healthy"` even when `expected_fields` are set.
 
 ## 8. How We Test It

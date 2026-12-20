@@ -41,31 +41,25 @@ async def test_stream_max_records():
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("first_page_size", [1, 2])
 @respx.mock
-async def test_ckan_query_stream():
+async def test_ckan_query_stream(first_page_size):
     call_offsets = []
 
     def datastore_handler(request):
         offset = int(request.url.params.get("offset", 0))
         call_offsets.append(offset)
-        if offset == 0:
-            return Response(
-                200,
-                json={
-                    "success": True,
-                    "result": {
-                        "total": 3,
-                        "records": [{"_id": 1}, {"_id": 2}],
-                    },
-                },
-            )
+        limit = first_page_size if offset == 0 else 2
         return Response(
             200,
             json={
                 "success": True,
                 "result": {
                     "total": 3,
-                    "records": [{"_id": 3}],
+                    "records": [
+                        {"_id": value}
+                        for value in range(offset + 1, min(offset + limit, 3) + 1)
+                    ],
                 },
             },
         )
@@ -81,6 +75,6 @@ async def test_ckan_query_stream():
 
     assert len(streamed_records) == 3
     assert [r["_id"] for r in streamed_records] == [1, 2, 3]
-    assert call_offsets == [0, 2]
+    assert call_offsets == [0, first_page_size]
 
     await client.close()
