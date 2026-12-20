@@ -2,6 +2,21 @@
 
 Bu projedeki tüm önemli değişiklikler bu belgede kayıt altına alınır. Format [Keep a Changelog](https://keepachangelog.com/tr/1.0.0/) standardına uygundur.
 
+## [0.4.0](https://github.com/AtaCanYmc/izmir-open-data-py/compare/v0.3.1...v0.4.0) (2026-12-20)
+
+
+### Features
+
+* **cli,mcp:** add inspect/stats/completion CLI commands, output formats, and high-level MCP tools ([#14](https://github.com/AtaCanYmc/izmir-open-data-py/issues/14)) ([c298cb6](https://github.com/AtaCanYmc/izmir-open-data-py/commit/c298cb632f8aac7f7d6290e949ec8cc8747e8f6e))
+* **client:** add typed errors, Retry-After, per-request timeout/cache, and date/coord normalization ([#12](https://github.com/AtaCanYmc/izmir-open-data-py/issues/12)) ([df5f5f0](https://github.com/AtaCanYmc/izmir-open-data-py/commit/df5f5f02359d0ca8ddca3eb2d547349fead5827e))
+* **endpoints:** enhance CSV parsing and fix ESHOT, Tramvay, and Vapur endpoints ([#17](https://github.com/AtaCanYmc/izmir-open-data-py/issues/17)) ([2d6cfc5](https://github.com/AtaCanYmc/izmir-open-data-py/commit/2d6cfc5b52735ded55eebd76ca06dc1e077edce2))
+* **monitoring,stream:** add cross-SDK API contract, health checks, and CSV/NDJSON streaming ([#15](https://github.com/AtaCanYmc/izmir-open-data-py/issues/15)) ([168b8bd](https://github.com/AtaCanYmc/izmir-open-data-py/commit/168b8bd190d2dab90be1072488688ac7a2fdb515))
+
+
+### Documentation
+
+* update READMEs, CLI/MCP/Client guides, roadmap, and site for P0-P2 features ([6eb92c9](https://github.com/AtaCanYmc/izmir-open-data-py/commit/6eb92c9d4ea8f9129fb4076a20c8309a128024fb))
+
 ## [0.3.1](https://github.com/AtaCanYmc/izmir-open-data-py/compare/v0.3.0...v0.3.1) (2026-11-20)
 
 
