@@ -5,9 +5,23 @@ __version__ = "0.3.1"  # x-release-please-version
 from .core.cache import CacheProvider, MemoryCache
 from .core.client import IzmirClient
 from .core.dataframes import normalize_records, to_dataframe, to_polars
-from .core.geojson import extract_coordinates, to_geojson, to_geojson_feature
+from .core.dates import format_date, normalize_date
+from .core.exceptions import (
+    APIError,
+    IzmirDataError,
+    NetworkError,
+    ParsingError,
+    TimeoutError,
+    ValidationError,
+)
+from .core.geojson import (
+    extract_coordinates,
+    normalize_coordinate,
+    to_geojson,
+    to_geojson_feature,
+)
 from .core.parquet import read_parquet, to_geoparquet, to_parquet
-from .core.retry import RetryConfig, execute_with_retry
+from .core.retry import RetryConfig, execute_with_retry, parse_retry_after
 from .core.stream import stream_batches, stream_records
 from .endpoints.ckan_query_builder import CKANQueryBuilder
 from .testing import MockIzmirClient, get_fixture
@@ -18,10 +32,20 @@ IzmirAPI = IzmirClient
 __all__ = [
     "IzmirClient",
     "IzmirAPI",
+    "IzmirDataError",
+    "APIError",
+    "TimeoutError",
+    "NetworkError",
+    "ValidationError",
+    "ParsingError",
     "MemoryCache",
     "CacheProvider",
     "RetryConfig",
     "execute_with_retry",
+    "parse_retry_after",
+    "format_date",
+    "normalize_date",
+    "normalize_coordinate",
     "extract_coordinates",
     "to_geojson_feature",
     "to_geojson",

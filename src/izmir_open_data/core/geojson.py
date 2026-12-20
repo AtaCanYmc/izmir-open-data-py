@@ -1,18 +1,31 @@
+import math
+import re
 from typing import Any
 
+_STRICT_COORD_RE = re.compile(r"^[+-]?(?:\d+\.?\d*|\.\d+)$")
 
-def _parse_coordinate(val: Any) -> float | None:
-    if val is None:
+
+def normalize_coordinate(val: Any) -> float | None:
+    """Normalize a numeric or string coordinate (supporting Turkish decimal comma) into a finite float."""
+    if val is None or isinstance(val, bool):
         return None
     if isinstance(val, (int, float)):
-        return float(val)
+        fval = float(val)
+        return fval if math.isfinite(fval) else None
     if isinstance(val, str):
         cleaned = val.strip().replace(",", ".")
+        if not cleaned or not _STRICT_COORD_RE.match(cleaned):
+            return None
         try:
-            return float(cleaned)
+            parsed = float(cleaned)
+            return parsed if math.isfinite(parsed) else None
         except ValueError:
             return None
     return None
+
+
+def _parse_coordinate(val: Any) -> float | None:
+    return normalize_coordinate(val)
 
 
 def extract_coordinates(item: Any) -> tuple[float, float] | None:
