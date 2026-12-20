@@ -3,6 +3,7 @@ import csv
 import io
 import json
 import re
+from dataclasses import asdict
 from enum import StrEnum
 from typing import Any
 
@@ -12,6 +13,7 @@ from rich.panel import Panel
 from rich.table import Table
 
 from izmir_open_data.core.client import IzmirClient
+from izmir_open_data.core.monitoring import check_api_health
 
 app = typer.Typer(help="Izmir Open Data CLI")
 console = Console()
@@ -703,11 +705,74 @@ def stats(
 
 
 @app.command()
+def health(
+    output_format: OutputFormat = typer.Option(
+        OutputFormat.table, "--format", "-f", help="Output format"
+    ),
+    compact: bool = typer.Option(False, "--compact", help="Compact JSON output"),
+    timeout: float = typer.Option(10.0, "--timeout", help="Probe timeout in seconds"),
+):
+    """Check upstream municipal API availability, latency, and schema drift."""
+
+    async def _health():
+        async with IzmirClient(timeout=timeout) as client:
+            report = await check_api_health(client, timeout=timeout)
+            payload = asdict(report)
+
+            if output_format == OutputFormat.json:
+                _print_json(payload, compact=compact)
+            elif output_format == OutputFormat.csv:
+                typer.echo(
+                    format_csv(
+                        [
+                            {
+                                "name": r.name,
+                                "status": r.status,
+                                "latency_ms": r.latency_ms,
+                                "record_count": r.record_count,
+                                "missing_fields": ",".join(r.missing_fields),
+                                "error_code": r.error_code or "",
+                            }
+                            for r in report.results
+                        ]
+                    )
+                )
+            elif output_format == OutputFormat.ndjson:
+                _print_ndjson(payload["results"])
+            else:
+                console.print(
+                    f"[bold]Overall Status:[/bold] {report.overall_status} "
+                    f"(healthy: {report.healthy}, degraded: {report.degraded}, unhealthy: {report.unhealthy})"
+                )
+                _print_table(
+                    [
+                        {
+                            "probe": r.name,
+                            "status": r.status,
+                            "latency_ms": r.latency_ms,
+                            "records": r.record_count
+                            if r.record_count is not None
+                            else "-",
+                            "missing_fields": ", ".join(r.missing_fields) or "-",
+                            "error": r.error_message or "-",
+                        }
+                        for r in report.results
+                    ],
+                    "API Health Check",
+                )
+
+            if report.overall_status == "unhealthy":
+                raise typer.Exit(1)
+
+    run_async(_health())
+
+
+@app.command()
 def completion(
     shell: str = typer.Argument(..., help="Target shell: bash, zsh, or fish"),
 ):
     """Generate shell completion script for izmir-data."""
-    commands = "get search inspect datastore stats completion"
+    commands = "get search inspect datastore stats health completion"
     if shell == "bash":
         typer.echo(
             f"""# izmir-data bash completion

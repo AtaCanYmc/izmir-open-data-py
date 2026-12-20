@@ -1,0 +1,228 @@
+{
+  "contractVersion": "1.0.0",
+  "description": "Shared cross-SDK API contract specification for Izmir Open Data clients (JS/TS, Python, Go, Java).",
+  "sdks": [
+    "izmir-open-data-js",
+    "izmir-open-data-py",
+    "izmir-open-data-go",
+    "izmir-open-data-java"
+  ],
+  "baseUrls": {
+    "openapi": "https://openapi.izmir.bel.tr/api/",
+    "ckan": "https://acikveri.bizizmir.com/api/3/action/",
+    "ckanDump": "https://acikveri.bizizmir.com/datastore/dump/"
+  },
+  "errorSemantics": {
+    "nonRetryableClientStatuses": [400, 401, 403, 404, 422],
+    "retryableStatuses": [408, 429, 500, 502, 503, 504],
+    "retryAfterHeader": "Retry-After",
+    "ckanEnvelope": {
+      "successField": "success",
+      "resultField": "result",
+      "errorMessagePath": "error.message"
+    }
+  },
+  "securityVectors": {
+    "rejectedPaths": [
+      "../../../etc/passwd",
+      "ibb/../../secret",
+      "https://evil.example/api",
+      "http://169.254.169.254/latest/meta-data/",
+      "javascript:alert(1)"
+    ],
+    "rejectedCkanActions": [
+      "../../escape",
+      "https://evil.example/action"
+    ],
+    "forbiddenCsvHeaders": [
+      "__proto__",
+      "constructor",
+      "prototype"
+    ]
+  },
+  "endpoints": [
+    {
+      "id": "eczaneler.getNobetciList",
+      "namespace": "eczaneler",
+      "method": "getNobetciList",
+      "args": [],
+      "transport": "openapi",
+      "expectedPath": "ibb/nobetcieczaneler",
+      "fixture": [
+        {
+          "Adi": "ALSANCAK ECZANESI",
+          "Telefon": "02324210000",
+          "Adres": "Kıbrıs Şehitleri Cad.",
+          "Bolge": "KONAK",
+          "LokasyonX": "38.4362",
+          "LokasyonY": "27.1428"
+        }
+      ],
+      "requiredFields": ["Adi", "Telefon", "Adres", "Bolge", "LokasyonX", "LokasyonY"]
+    },
+    {
+      "id": "bisim.getIstasyonList",
+      "namespace": "bisim",
+      "method": "getIstasyonList",
+      "args": [],
+      "transport": "openapi",
+      "expectedPath": "izulas/bisim/istasyonlar",
+      "fixture": {
+        "istasyonlar": [
+          {
+            "IstasyonId": 1,
+            "IstasyonAdi": "Konak İskele",
+            "Kapasite": 20,
+            "BisikletSayisi": 12
+          }
+        ]
+      },
+      "requiredFields": ["istasyonlar"]
+    },
+    {
+      "id": "eshot.getYakinDurakList",
+      "namespace": "eshot",
+      "method": "getYakinDurakList",
+      "args": [38.4192, 27.1287],
+      "transport": "openapi",
+      "expectedPath": "ibb/cbs/noktayayakinduraklar",
+      "expectedQuery": {
+        "x": "27.1287",
+        "y": "38.4192",
+        "inCoordSys": "EPSG:4326",
+        "outCoordSys": "EPSG:4326"
+      },
+      "fixture": [
+        {
+          "durakId": "10001",
+          "adi": "Konak",
+          "enlem": 38.419,
+          "boylam": 27.129,
+          "mesafe": 35
+        }
+      ],
+      "requiredFields": ["durakId", "adi", "enlem", "boylam", "mesafe"]
+    },
+    {
+      "id": "izsu.getBarajDolulukOranlari",
+      "namespace": "izsu",
+      "method": "getBarajDolulukOranlari",
+      "args": [],
+      "transport": "openapi",
+      "expectedPath": "izsu/barajdurum",
+      "fixture": [
+        {
+          "BarajKuyuAdi": "Tahtalı Barajı",
+          "DolulukOrani": 42.5,
+          "DurumTarihi": "2026-03-10T00:00:00"
+        }
+      ],
+      "requiredFields": ["BarajKuyuAdi", "DolulukOrani", "DurumTarihi"]
+    },
+    {
+      "id": "metro.getIstasyonList",
+      "namespace": "metro",
+      "method": "getIstasyonList",
+      "args": [],
+      "transport": "openapi",
+      "expectedPath": "metro/istasyonlar",
+      "fixture": [
+        {
+          "IstasyonId": 1,
+          "Adi": "Fahrettin Altay",
+          "Enlem": 38.396,
+          "Boylam": 27.069
+        }
+      ],
+      "requiredFields": ["IstasyonId", "Adi", "Enlem", "Boylam"]
+    },
+    {
+      "id": "otopark.getList",
+      "namespace": "otopark",
+      "method": "getList",
+      "args": [],
+      "transport": "openapi",
+      "expectedPath": "ibb/izum/otoparklar",
+      "fixture": [
+        {
+          "name": "Alsancak Katlı Otoparkı",
+          "ufid": "101"
+        }
+      ],
+      "requiredFields": ["name"]
+    },
+    {
+      "id": "turuncucember.getSayilar",
+      "namespace": "turuncucember",
+      "method": "getSayilar",
+      "args": [],
+      "transport": "openapi",
+      "expectedPath": "ibb/turuncucember/sayilar",
+      "fixture": {
+        "KabulEdilen": 483,
+        "Reddedilen": 12
+      },
+      "requiredFields": ["KabulEdilen"]
+    },
+    {
+      "id": "ckan.searchPackages",
+      "namespace": "ckan",
+      "method": "searchPackages",
+      "args": ["otopark", { "rows": 5, "start": 0, "fq": "organization:ulasim", "sort": "metadata_modified desc" }],
+      "transport": "ckan",
+      "expectedPath": "package_search",
+      "expectedQuery": {
+        "q": "otopark",
+        "rows": "5",
+        "start": "0",
+        "fq": "organization:ulasim",
+        "sort": "metadata_modified desc"
+      },
+      "fixture": {
+        "success": true,
+        "result": {
+          "count": 1,
+          "results": [
+            {
+              "id": "ds-1",
+              "name": "otopark-verileri",
+              "title": "Otopark Verileri",
+              "num_resources": 2
+            }
+          ]
+        }
+      },
+      "requiredFields": ["count", "results"]
+    },
+    {
+      "id": "ckan.searchDatastore",
+      "namespace": "ckan",
+      "method": "searchDatastore",
+      "args": ["res-uuid-1", { "limit": 10, "offset": 0, "filters": { "ILCE": "KONAK" }, "fields": ["ILCE", "ADI"] }],
+      "transport": "ckan",
+      "expectedPath": "datastore_search",
+      "expectedQuery": {
+        "resource_id": "res-uuid-1",
+        "limit": "10",
+        "offset": "0",
+        "filters": "{\"ILCE\":\"KONAK\"}",
+        "fields": "ILCE,ADI"
+      },
+      "fixture": {
+        "success": true,
+        "result": {
+          "resource_id": "res-uuid-1",
+          "total": 1,
+          "fields": [
+            { "id": "ILCE", "type": "text" },
+            { "id": "ADI", "type": "text" }
+          ],
+          "records": [
+            { "ILCE": "KONAK", "ADI": "Konak Otoparkı" }
+          ]
+        }
+      },
+      "requiredFields": ["resource_id", "total", "fields", "records"]
+    }
+  ]
+}
