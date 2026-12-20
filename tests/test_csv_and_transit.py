@@ -1,8 +1,16 @@
+from unittest.mock import AsyncMock, patch
+
 import httpx
 import pytest
 import respx
 
-from izmir_open_data import IzmirClient, coerce_csv_cell, parse_csv_records
+from izmir_open_data import (
+    IzmirClient,
+    ParsingError,
+    RetryConfig,
+    coerce_csv_cell,
+    parse_csv_records,
+)
 
 
 def test_parse_csv_records_rfc4180_bom_and_options():
@@ -64,6 +72,94 @@ async def test_eshot_baglanti_tipleri_json_and_csv():
 
     assert as_json == [{"BAGLANTI_TIP_ID": 1, "BAGLANTI_TIPI": "Metro"}]
     assert as_csv == [{"BAGLANTI_TIP_ID": 2, "BAGLANTI_TIPI": "Vapur"}]
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_eshot_baglanti_tipleri_retries_caches_and_wraps_parse_error():
+    url = "https://acikveri.bizizmir.com/dataset/f0964595-53e0-4b94-bf11-9423f8bb595e/resource/c228da75-adfd-422a-a480-2a4c7ffa7586/download/eshot-otobus-baglanti-tipleri.csv"
+    route = respx.get(url).mock(
+        side_effect=[
+            httpx.Response(503, headers={"Retry-After": "1"}),
+            httpx.Response(200, json={"Data": [{"Id": 3, "Adi": "Tramvay"}]}),
+        ]
+    )
+    sleep_mock = AsyncMock()
+    with patch("izmir_open_data.core.retry.asyncio.sleep", sleep_mock):
+        async with IzmirClient(
+            cache=True,
+            retry=RetryConfig(retries=2, base_delay_ms=10, jitter=False),
+        ) as client:
+            first = await client.eshot.get_baglanti_tipleri()
+            second = await client.eshot.get_baglanti_tipleri()
+
+    assert first == [{"BAGLANTI_TIP_ID": 3, "BAGLANTI_TIPI": "Tramvay"}]
+    assert second == first
+    assert route.call_count == 2
+    sleep_mock.assert_awaited_once_with(1.0)
+
+    respx.get(url).mock(return_value=httpx.Response(200, text="{broken json"))
+    async with IzmirClient() as client:
+        with pytest.raises(ParsingError):
+            await client.eshot.get_baglanti_tipleri()
+
+    # UTF-8 BOM-prefixed JSON must be parsed as JSON
+    respx.get(url).mock(
+        return_value=httpx.Response(
+            200, text='\ufeff{"Data": [{"Id": 4, "Adi": "Izban"}]}'
+        )
+    )
+    async with IzmirClient() as client:
+        assert await client.eshot.get_baglanti_tipleri() == [
+            {"BAGLANTI_TIP_ID": 4, "BAGLANTI_TIPI": "Izban"}
+        ]
+
+    # Malformed Data items must raise ParsingError and not be retried
+    for bad_payload in (
+        {"Data": [{"Adi": "MissingId"}]},
+        {"Data": [{"Id": "not-an-int", "Adi": "BadId"}]},
+        {"Data": ["not-a-dict"]},
+    ):
+        bad_route = respx.get(url).mock(
+            return_value=httpx.Response(200, json=bad_payload)
+        )
+        calls_before = bad_route.call_count
+        async with IzmirClient(
+            retry=RetryConfig(retries=2, base_delay_ms=5, jitter=False)
+        ) as client:
+            with pytest.raises(ParsingError):
+                await client.eshot.get_baglanti_tipleri()
+        assert bad_route.call_count - calls_before == 1
+
+
+@pytest.mark.asyncio
+async def test_eshot_scraper_uses_client_default_timeout():
+    captured: dict[str, object] = {}
+
+    class _DummyAsyncClient:
+        def __init__(self, **kwargs) -> None:
+            captured["timeout"] = kwargs.get("timeout")
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return None
+
+        async def post(self, url: str, **kwargs):
+            return httpx.Response(
+                200, text="<html></html>", request=httpx.Request("POST", url)
+            )
+
+    async with IzmirClient(timeout=7.5) as client:
+        with patch(
+            "izmir_open_data.endpoints.eshot.httpx.AsyncClient",
+            side_effect=_DummyAsyncClient,
+        ):
+            res = await client.eshot.scrap_eshot_sirali_durak_listesi("390", 0)
+
+    assert res == []
+    assert captured["timeout"] == pytest.approx(7.5)
 
 
 @pytest.mark.asyncio

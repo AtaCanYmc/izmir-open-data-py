@@ -165,10 +165,11 @@ async def stream_csv_rows(
     max_rows: int | None = None,
     parse_numbers: bool = True,
     string_columns: Iterable[str] | None = None,
-    timeout: float = 30.0,
+    timeout: float | None = None,
     allowed_csv_hosts: Iterable[str] | None = None,
 ) -> AsyncIterator[dict[str, Any]]:
     """Stream large municipal CSV files line by line without loading the full file into memory."""
+    effective_timeout = client.default_timeout if timeout is None else timeout
     effective_hosts = (
         client.allowed_csv_hosts if allowed_csv_hosts is None else allowed_csv_hosts
     )
@@ -187,7 +188,7 @@ async def stream_csv_rows(
         async with client._client.stream(
             "GET",
             current_url,
-            timeout=timeout,
+            timeout=effective_timeout,
             headers=req_headers,
             follow_redirects=False,
         ) as response:
