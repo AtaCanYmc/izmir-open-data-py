@@ -11,6 +11,8 @@ Eğer FastMCP sunucusunu kendi projenizde genişletmek veya
 özel araçlar (tools) eklemek isterseniz aşağıdaki gibi yapabilirsiniz.
 """
 
+import sys
+
 from izmir_open_data.mcp import mcp
 
 
@@ -25,7 +27,11 @@ async def get_system_status() -> str:
 
 
 if __name__ == "__main__":
-    print("İzmir Açık Veri MCP Sunucusu (Özel Eklentilerle) Başlatılıyor...")
+    # stdout MCP JSON-RPC stdio protokolüne ayrıldığı için loglar stderr'e yazılır
+    print(
+        "İzmir Açık Veri MCP Sunucusu (Özel Eklentilerle) Başlatılıyor...",
+        file=sys.stderr,
+    )
     # Sunucu standart girdi/çıktı (stdio) üzerinden çalışmaya başlar
     # Bu script AI asistanının konfigürasyonuna eklenebilir.
     mcp.run()

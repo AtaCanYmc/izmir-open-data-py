@@ -1,4 +1,5 @@
 import json
+import logging
 import math
 import re
 import urllib.parse
@@ -13,6 +14,8 @@ from izmir_open_data.core.exceptions import APIError
 from izmir_open_data.core.security import create_safe_transport, validate_eshot_hat_no
 from izmir_open_data.core.types import DefaultOnemliYer, OnemliYerWrapper
 from izmir_open_data.endpoints.base import BaseEndpoint
+
+logger = logging.getLogger(__name__)
 
 
 class EshotDurak(DefaultOnemliYer):
@@ -330,5 +333,5 @@ class EshotEndpoint(BaseEndpoint):
         except Exception as e:
             if throw_on_error:
                 raise
-            print(f"ESHOT durakları çekilirken hata oluştu: {e}")
+            logger.warning("ESHOT durakları çekilirken hata oluştu: %s", e)
             return []

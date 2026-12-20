@@ -40,6 +40,7 @@ Bu belge, `izmir-open-data-py` projesinin tamamlanan ve planlanan teknik kilomet
 ## v0.5.0: Güvenlik Sertleştirmesi, Analitik Bağlayıcılar ve Görselleştirme (Devam Ediyor)
 
 - [x] **Güvenlik Sertleştirmesi (PR 1):** Resmi CSV ana bilgisayar izin listesi (`allowed_csv_hosts`), özel/loopback/link-local IP ve DNS rebinding koruması, yönlendirme yeniden doğrulaması, köken bazlı `Authorization` başlığı, yinelenen path/segment doğrulaması ve CLI CSV formül enjeksiyonu koruması.
+- [x] **MCP Güvenlik ve Ergonomi (PR 2):** `call_endpoint` ve `get_dataset` için 64 KB yanıt sınırı, `stdout` kirlenmesinin giderilmesi, katı parametre/tarih doğrulaması, güvenli `find_nearby_stops` sıralaması, eşzamanlı `inspect_dataset` ve sayfalama yardımcıları (`has_more`/`next_offset`).
 - [ ] DuckDB ve SQLite yerel veritabanı doğrudan bağlayıcıları (in-memory analytics).
 - [ ] FlatGeobuf ve PMTiles format dönüştürücüleri.
 - [ ] Harita görselleştirme yardımcıları (Folium, PyDeck entegrasyonu).

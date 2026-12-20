@@ -1,8 +1,9 @@
-from datetime import date
+from datetime import date, datetime
 
 from pydantic import BaseModel, Field
 
 from izmir_open_data.endpoints.base import BaseEndpoint
+from izmir_open_data.endpoints.pazarlar import _format_endpoint_date
 
 
 class HavaKalitesiOlcum(BaseModel):
@@ -28,14 +29,14 @@ class HavaKalitesiIstasyonu(BaseModel):
 
 class IklimEndpoint(BaseEndpoint):
     async def get_gunluk_hava_kalitesi_olcumleri(
-        self, tarih: date
+        self, tarih: date | datetime | str
     ) -> list[HavaKalitesiOlcum]:
         """
         Belirtilen tarihe göre hava kalitesi ölçüm değerlerini içeren web servisi.
 
         Kaynak: https://acikveri.bizizmir.com/dataset/hava-kalitesi-olcum-degerleri
         """
-        tarih_str = tarih.strftime("%Y-%m-%d")
+        tarih_str = _format_endpoint_date(tarih)
         return await self._client.get(f"ibb/cevre/havadegerleri/{tarih_str}")
 
     async def get_hava_kalitesi_istasyonlari(self) -> list[HavaKalitesiIstasyonu]:

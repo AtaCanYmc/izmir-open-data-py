@@ -71,14 +71,14 @@ query_datastore(
 )
 summarize_datastore(resource_id, group_by=None, sample_limit=500, top_n=20)
 find_nearby_stops(latitude, longitude, limit=10)
-list_endpoints()
+list_endpoints(namespace=None)
 call_endpoint(namespace, endpoint_name, kwargs_dict=None, args=None)
 get_dataset(dataset_id)
 ```
 
 ## Sınırlar
 
-Üst düzey arama, inceleme, sorgu ve özet araçları argümanları doğrular ve yanıtı 64 KB ile sınırlar. Sınır aşıldığında araç hata döndürür; `limit` değerini düşürmek veya `fields` ile daha az alan seçmek gerekir.
+Bütün MCP araçları (`call_endpoint` ve `get_dataset` dahil) argümanları doğrular ve yanıtı 64 KB ile sınırlar. Sınır aşıldığında araç hata döndürür; `limit` değerini düşürmek veya `fields` ile daha az alan seçmek gerekir. `search_datasets` ve `query_datastore` yanıtları sayfalama için `has_more` ve `next_offset` alanlarını içerir.
 
 | Parametre | Üst sınır |
 | --- | --- |
