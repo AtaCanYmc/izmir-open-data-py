@@ -10,7 +10,8 @@ from bs4 import BeautifulSoup
 from pydantic import BaseModel
 
 from izmir_open_data.core.csv_utils import parse_csv_records
-from izmir_open_data.core.exceptions import APIError
+from izmir_open_data.core.exceptions import APIError, ParsingError
+from izmir_open_data.core.retry import execute_with_retry, parse_retry_after
 from izmir_open_data.core.security import create_safe_transport, validate_eshot_hat_no
 from izmir_open_data.core.types import DefaultOnemliYer, OnemliYerWrapper
 from izmir_open_data.endpoints.base import BaseEndpoint
@@ -158,27 +159,61 @@ class EshotEndpoint(BaseEndpoint):
         Kaynak: https://acikveri.bizizmir.com/dataset/otobus-hatlarinin-diger-ulasim-araclari-ile-baglanti-tipleri
         """
         url = "https://acikveri.bizizmir.com/dataset/f0964595-53e0-4b94-bf11-9423f8bb595e/resource/c228da75-adfd-422a-a480-2a4c7ffa7586/download/eshot-otobus-baglanti-tipleri.csv"
-        response = await self._client.fetch_raw(url)
-        if not response.is_success:
-            raise APIError(
-                f"API response error: {response.status_code}",
-                response.status_code,
-                url=url,
-            )
-        text = response.text
-        trimmed = text.strip()
-        if trimmed.startswith("{"):
-            parsed = json.loads(trimmed)
-            data_items = parsed.get("Data") if isinstance(parsed, dict) else None
-            if isinstance(data_items, list):
-                return [
-                    {
-                        "BAGLANTI_TIP_ID": int(item["Id"]),
-                        "BAGLANTI_TIPI": str(item["Adi"]),
-                    }
-                    for item in data_items
-                ]
-        return parse_csv_records(text, delimiter=";")
+        cache_key = f"ESHOT_BAGLANTI:{url}"
+
+        if self._client.cache is not None:
+            cached = await self._client.cache.get(cache_key)
+            if cached is not None:
+                return cached
+
+        async def _fetch() -> list[Any]:
+            response = await self._client.fetch_raw(url)
+            if not response.is_success:
+                raise APIError(
+                    f"API response error: {response.status_code}",
+                    response.status_code,
+                    retry_after_ms=parse_retry_after(
+                        response.headers.get("Retry-After")
+                    ),
+                    url=url,
+                )
+            text = response.text
+            trimmed = text.lstrip("\ufeff").strip()
+            if trimmed.startswith("{"):
+                try:
+                    parsed = json.loads(trimmed)
+                except json.JSONDecodeError as exc:
+                    raise ParsingError(f"Geçersiz JSON yanıtı: {exc}", url=url) from exc
+                data_items = parsed.get("Data") if isinstance(parsed, dict) else None
+                if isinstance(data_items, list):
+                    try:
+                        parsed_items = []
+                        for item in data_items:
+                            if not isinstance(item, dict):
+                                raise TypeError("Beklenen kayıt tipi dict değil")
+                            parsed_items.append(
+                                {
+                                    "BAGLANTI_TIP_ID": int(item["Id"]),
+                                    "BAGLANTI_TIPI": str(item["Adi"]),
+                                }
+                            )
+                        return parsed_items
+                    except (TypeError, KeyError, ValueError) as exc:
+                        raise ParsingError(
+                            f"Geçersiz JSON veri yapısı: {exc}", url=url
+                        ) from exc
+            return parse_csv_records(text, delimiter=";")
+
+        result = (
+            await execute_with_retry(_fetch, self._client.retry_config)
+            if self._client.retry_config
+            else await _fetch()
+        )
+
+        if self._client.cache is not None and result is not None:
+            await self._client.cache.set(cache_key, result)
+
+        return result
 
     async def get_baglanti_hatlari(self) -> list[EshotBaglantiHat]:
         """
@@ -288,6 +323,7 @@ class EshotEndpoint(BaseEndpoint):
         url = f"https://www.eshot.gov.tr/tr/UlasimSaatleri/{safe_hat_no}/288"
         try:
             async with httpx.AsyncClient(
+                timeout=self._client.default_timeout,
                 transport=create_safe_transport(),
                 follow_redirects=False,
                 trust_env=False,

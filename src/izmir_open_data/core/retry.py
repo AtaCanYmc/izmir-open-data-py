@@ -10,10 +10,12 @@ from datetime import UTC
 from typing import Any
 
 import httpx
+from pydantic import ValidationError as PydanticValidationError
 
 from izmir_open_data.core.exceptions import (
     APIError,
     NetworkError,
+    ParsingError,
     TimeoutError,
     ValidationError,
 )
@@ -84,11 +86,15 @@ def is_retryable_error(error: Any, retry_status_codes: list[int]) -> bool:
     if not error:
         return False
 
-    if isinstance(error, ValidationError):
+    if isinstance(error, (ValidationError, ParsingError, PydanticValidationError)):
         return False
 
     if isinstance(error, APIError):
-        return error.status_code in retry_status_codes
+        if error.retryable is False:
+            return False
+        if error.status_code is not None:
+            return error.status_code in retry_status_codes
+        return bool(error.retryable)
 
     if isinstance(
         error,
@@ -97,13 +103,12 @@ def is_retryable_error(error: Any, retry_status_codes: list[int]) -> bool:
         return True
 
     status = getattr(error, "status_code", getattr(error, "status", None))
-    if status is not None and status in retry_status_codes:
+    if (
+        isinstance(status, int)
+        and not isinstance(status, bool)
+        and status in retry_status_codes
+    ):
         return True
-
-    msg = str(error)
-    for code in retry_status_codes:
-        if str(code) in msg:
-            return True
 
     transient_phrases = [
         "network",
@@ -115,7 +120,7 @@ def is_retryable_error(error: Any, retry_status_codes: list[int]) -> bool:
         "readtimeout",
         "pooltimeout",
     ]
-    lower_msg = msg.lower()
+    lower_msg = str(error).lower()
     return any(p in lower_msg for p in transient_phrases)
 
 

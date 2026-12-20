@@ -1,9 +1,14 @@
+import asyncio
+from unittest.mock import patch
+
 import pytest
 import respx
 from httpx import Response
+from pydantic import BaseModel
+from pydantic import ValidationError as PydanticValidationError
 
 from izmir_open_data import IzmirClient, RetryConfig, execute_with_retry
-from izmir_open_data.core.exceptions import APIError
+from izmir_open_data.core.exceptions import APIError, ParsingError, ValidationError
 from izmir_open_data.core.retry import calculate_backoff, is_retryable_error
 
 
@@ -40,6 +45,85 @@ def test_is_retryable_error():
     err404 = APIError("API response error: 404", status_code=404)
     assert is_retryable_error(err404, status_codes) is False
     assert is_retryable_error(None, status_codes) is False
+
+    # Substring numbers like "500" in unrelated messages must not trigger retry
+    assert (
+        is_retryable_error(ValueError("invalid station id 500"), status_codes) is False
+    )
+    assert (
+        is_retryable_error(ParsingError("bad json near col 503"), status_codes) is False
+    )
+    assert is_retryable_error(ValidationError("bad schema 500"), status_codes) is False
+
+    class _StrictModel(BaseModel):
+        count: int
+
+    with pytest.raises(PydanticValidationError) as exc_info:
+        _StrictModel.model_validate({"count": "not-an-int-500"})
+    assert is_retryable_error(exc_info.value, status_codes) is False
+
+    # Explicit APIError.retryable=False must override status code
+    non_retryable_500 = APIError("Fatal", status_code=500, retryable=False)
+    assert is_retryable_error(non_retryable_500, status_codes) is False
+    # Status-less APIError defaults to non-retryable, unless retryable=True
+    assert is_retryable_error(APIError("CKAN Error: 500"), status_codes) is False
+    assert (
+        is_retryable_error(APIError("Transient", retryable=True), status_codes) is True
+    )
+
+
+@pytest.mark.asyncio
+async def test_execute_with_retry_propagates_cancellation():
+    # 1. Cancellation during retry sleep
+    sleep_started = asyncio.Event()
+    never = asyncio.Event()
+    sleep_calls = 0
+
+    async def _blocking_sleep(_delay: float) -> None:
+        sleep_started.set()
+        await never.wait()
+
+    async def _op_fail():
+        nonlocal sleep_calls
+        sleep_calls += 1
+        raise APIError("API response error: 503", status_code=503)
+
+    with patch("izmir_open_data.core.retry.asyncio.sleep", side_effect=_blocking_sleep):
+        task = asyncio.create_task(
+            execute_with_retry(
+                _op_fail,
+                RetryConfig(
+                    retries=3, base_delay_ms=5_000, max_delay_ms=5_000, jitter=False
+                ),
+            )
+        )
+        await sleep_started.wait()
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+    assert sleep_calls == 1
+
+    # 2. Cancellation inside operation() itself
+    op_started = asyncio.Event()
+    op_calls = 0
+
+    async def _op_blocking():
+        nonlocal op_calls
+        op_calls += 1
+        op_started.set()
+        await never.wait()
+
+    op_task = asyncio.create_task(
+        execute_with_retry(
+            _op_blocking,
+            RetryConfig(retries=3, base_delay_ms=10, max_delay_ms=10, jitter=False),
+        )
+    )
+    await op_started.wait()
+    op_task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await op_task
+    assert op_calls == 1
 
 
 @pytest.mark.asyncio

@@ -4,12 +4,14 @@ from unittest.mock import AsyncMock, patch
 import httpx
 import pytest
 import respx
+from pydantic import BaseModel
 
 from izmir_open_data import (
     APIError,
     IzmirClient,
     IzmirDataError,
     NetworkError,
+    ParsingError,
     RetryConfig,
     TimeoutError,
     ValidationError,
@@ -18,6 +20,7 @@ from izmir_open_data import (
     normalize_coordinate,
     normalize_date,
     parse_retry_after,
+    stream_csv_rows,
 )
 from izmir_open_data.core.retry import is_retryable_error
 
@@ -159,3 +162,94 @@ def test_dates_and_coordinate_normalization():
     assert normalize_coordinate(float("nan")) is None
     assert normalize_coordinate(float("inf")) is None
     assert normalize_coordinate(True) is None
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_client_wraps_malformed_json_and_validation_errors():
+    class _StrictItem(BaseModel):
+        count: int
+
+    respx.get("https://openapi.izmir.bel.tr/api/bad-json").mock(
+        return_value=httpx.Response(200, text="<html>not json</html>")
+    )
+    respx.get("https://openapi.izmir.bel.tr/api/bad-schema").mock(
+        return_value=httpx.Response(200, json={"count": "oops"})
+    )
+    respx.get("https://acikveri.bizizmir.com/api/3/action/bad_json").mock(
+        return_value=httpx.Response(200, text="{broken")
+    )
+    respx.get("https://acikveri.bizizmir.com/api/3/action/non_dict").mock(
+        return_value=httpx.Response(200, json=["unexpected", "list"])
+    )
+    respx.get("https://acikveri.bizizmir.com/api/3/action/str_err").mock(
+        return_value=httpx.Response(
+            200, json={"success": False, "error": "Access denied"}
+        )
+    )
+    respx.get("https://acikveri.bizizmir.com/datastore/dump/res-bad?format=json").mock(
+        return_value=httpx.Response(200, text="not-json")
+    )
+
+    async with IzmirClient() as client:
+        with pytest.raises(ParsingError) as exc_p1:
+            await client.get("bad-json")
+        assert exc_p1.value.url == "https://openapi.izmir.bel.tr/api/bad-json"
+
+        with pytest.raises(ValidationError) as exc_v:
+            await client.get("bad-schema", response_model=_StrictItem)
+        assert exc_v.value.code == "VALIDATION_ERROR"
+        assert exc_v.value.details
+        assert exc_v.value.url == "https://openapi.izmir.bel.tr/api/bad-schema"
+
+        with pytest.raises(ParsingError):
+            await client.get_ckan("bad_json")
+
+        with pytest.raises(ParsingError):
+            await client.get_ckan("non_dict")
+
+        with pytest.raises(APIError, match="Access denied"):
+            await client.get_ckan("str_err")
+
+        with pytest.raises(ParsingError):
+            await client.get_ckan_dump("res-bad")
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_client_default_timeout_propagates_to_dump_csv_and_stream():
+    respx.get("https://acikveri.bizizmir.com/datastore/dump/res-slow?format=json").mock(
+        side_effect=httpx.ReadTimeout("timed out")
+    )
+    respx.get("https://openfiles.izmir.bel.tr/211488/docs/slow.csv").mock(
+        side_effect=httpx.ReadTimeout("timed out")
+    )
+
+    async with IzmirClient(timeout=4.0) as client:
+        with pytest.raises(TimeoutError) as exc_dump:
+            await client.get_ckan_dump("res-slow")
+        assert exc_dump.value.timeout_ms == pytest.approx(4000.0)
+
+        with pytest.raises(TimeoutError) as exc_csv:
+            await client.get_csv("https://openfiles.izmir.bel.tr/211488/docs/slow.csv")
+        assert exc_csv.value.timeout_ms == pytest.approx(4000.0)
+
+        captured: dict[str, object] = {}
+        orig_stream = client._client.stream
+
+        def _spy_stream(method: str, url: str, **kwargs):
+            captured["timeout"] = kwargs.get("timeout")
+            return orig_stream(method, url, **kwargs)
+
+        respx.get("https://openfiles.izmir.bel.tr/211488/docs/fast.csv").mock(
+            return_value=httpx.Response(200, text="A;B\n1;2\n")
+        )
+        with patch.object(client._client, "stream", side_effect=_spy_stream):
+            rows = [
+                row
+                async for row in stream_csv_rows(
+                    client, "https://openfiles.izmir.bel.tr/211488/docs/fast.csv"
+                )
+            ]
+        assert rows == [{"A": 1, "B": 2}]
+        assert captured["timeout"] == pytest.approx(4.0)

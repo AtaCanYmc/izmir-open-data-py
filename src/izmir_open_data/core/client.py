@@ -1,12 +1,22 @@
+import json
 import urllib.parse
 from collections.abc import Iterable
-from typing import Any
+from functools import lru_cache
+from typing import Any, get_args, get_origin
 
 import httpx
+from pydantic import TypeAdapter
+from pydantic import ValidationError as PydanticValidationError
 
 from izmir_open_data.core.cache import CacheProvider, MemoryCache
 from izmir_open_data.core.csv_utils import parse_csv_records
-from izmir_open_data.core.exceptions import APIError, NetworkError, TimeoutError
+from izmir_open_data.core.exceptions import (
+    APIError,
+    NetworkError,
+    ParsingError,
+    TimeoutError,
+    ValidationError,
+)
 from izmir_open_data.core.retry import (
     RetryConfig,
     execute_with_retry,
@@ -61,6 +71,62 @@ from izmir_open_data.endpoints.vapur import VapurEndpoint
 from izmir_open_data.endpoints.wizmirnet import WizmirnetEndpoint
 
 
+@lru_cache(maxsize=128)
+def _cached_type_adapter(model: Any) -> TypeAdapter[Any]:
+    return TypeAdapter(model)
+
+
+def _get_type_adapter(model: Any) -> TypeAdapter[Any]:
+    try:
+        return _cached_type_adapter(model)
+    except TypeError:
+        return TypeAdapter(model)
+
+
+def _parse_json_response(response: httpx.Response, url: str) -> Any:
+    try:
+        return response.json()
+    except (ValueError, json.JSONDecodeError) as exc:
+        raise ParsingError(f"Geçersiz JSON yanıtı: {exc}", url=url) from exc
+
+
+def _validate_response_model(data: Any, response_model: Any, url: str) -> Any:
+    try:
+        return _get_type_adapter(response_model).validate_python(data)
+    except PydanticValidationError as exc:
+        details = [
+            f"{'.'.join(str(part) for part in err.get('loc', ()))}: {err.get('msg', '')}".lstrip(
+                ": "
+            )
+            for err in exc.errors()
+        ]
+        raise ValidationError(
+            f"Yanıt doğrulama hatası ({len(details)} hata)",
+            details=details,
+            url=url,
+        ) from exc
+
+
+def _format_model_key(model: Any) -> str:
+    origin = get_origin(model)
+    if origin is not None:
+        origin_key = _format_model_key(origin)
+        args = get_args(model)
+        if args:
+            args_key = ",".join(_format_model_key(arg) for arg in args)
+            return f"{origin_key}[{args_key}]"
+        return origin_key
+    if isinstance(model, type):
+        return f"{model.__module__}.{model.__qualname__}"
+    return repr(model)
+
+
+def _response_model_cache_key(response_model: Any) -> str:
+    if response_model is None:
+        return ""
+    return f":model={_format_model_key(response_model)}"
+
+
 class IzmirClient:
     """Async client for Izmir Open Data API."""
 
@@ -94,10 +160,10 @@ class IzmirClient:
 
         if cache is True:
             self._cache: CacheProvider | None = MemoryCache()
-        elif cache:
-            self._cache = cache
-        else:
+        elif cache is False or cache is None:
             self._cache = None
+        else:
+            self._cache = cache
 
         headers = {"User-Agent": "izmir-open-data-py/0.4.1"}  # x-release-please-version
 
@@ -117,7 +183,7 @@ class IzmirClient:
 
     async def clear_cache(self) -> None:
         """Clear all entries in the cache."""
-        if self._cache:
+        if self._cache is not None:
             await self._cache.clear()
 
     def _init_endpoints(self) -> None:
@@ -276,9 +342,9 @@ class IzmirClient:
         url = f"{self.base_url.rstrip('/')}/{normalized_path}"
         if extract_origin(url) != extract_origin(self.base_url):
             raise ValueError(f"Geçersiz veya güvensiz istek yolu: {path}")
-        cache_key = f"GET:{url}"
+        cache_key = f"GET:{url}{_response_model_cache_key(response_model)}"
 
-        if self._cache and use_cache:
+        if self._cache is not None and use_cache:
             cached = await self._cache.get(cache_key)
             if cached is not None:
                 return cached
@@ -296,11 +362,9 @@ class IzmirClient:
                 )
             if response.status_code == 204:
                 return None
-            data = response.json()
-            if response_model:
-                from pydantic import TypeAdapter
-
-                return TypeAdapter(response_model).validate_python(data)
+            data = _parse_json_response(response, url)
+            if response_model is not None:
+                return _validate_response_model(data, response_model, url)
             return data
 
         result = (
@@ -309,7 +373,7 @@ class IzmirClient:
             else await _fetch()
         )
 
-        if self._cache and use_cache and result is not None:
+        if self._cache is not None and use_cache and result is not None:
             await self._cache.set(cache_key, result)
 
         return result
@@ -330,39 +394,32 @@ class IzmirClient:
             raise ValueError(f"Geçersiz veya güvensiz CKAN aksiyonu: {action}")
         query_params = params or {}
 
-        # Prepare cache key including sorted query params
-        encoded_qs = urllib.parse.urlencode(
-            sorted(
-                [
-                    (
-                        k,
-                        v
-                        if not isinstance(v, (dict, list))
-                        else httpx.Response(200, json=v).text,
-                    )
-                    for k, v in query_params.items()
-                ]
-            )
-        )
-        cache_key = f"CKAN:{url}?{encoded_qs}" if encoded_qs else f"CKAN:{url}"
+        # Canonicalize query params once for both cache key and request
+        formatted_params: dict[str, Any] = {}
+        for k, v in query_params.items():
+            if v is None:
+                continue
+            if isinstance(v, (dict, list)):
+                formatted_params[k] = json.dumps(
+                    v, sort_keys=True, separators=(",", ":")
+                )
+            else:
+                formatted_params[k] = v
 
-        if self._cache and use_cache:
+        encoded_qs = urllib.parse.urlencode(sorted(formatted_params.items()))
+        model_suffix = _response_model_cache_key(response_model)
+        cache_key = (
+            f"CKAN:{url}?{encoded_qs}{model_suffix}"
+            if encoded_qs
+            else f"CKAN:{url}{model_suffix}"
+        )
+
+        if self._cache is not None and use_cache:
             cached = await self._cache.get(cache_key)
             if cached is not None:
                 return cached
 
         async def _fetch():
-            # For complex objects in params, convert to string
-            formatted_params = {}
-            for k, v in query_params.items():
-                if v is not None:
-                    if isinstance(v, (dict, list)):
-                        import json
-
-                        formatted_params[k] = json.dumps(v)
-                    else:
-                        formatted_params[k] = v
-
             response = await self.fetch_raw(
                 url, params=formatted_params, timeout=timeout
             )
@@ -376,17 +433,29 @@ class IzmirClient:
                     url=url,
                 )
 
-            data = response.json()
+            data = _parse_json_response(response, url)
+            if not isinstance(data, dict):
+                raise ParsingError(
+                    "Beklenmeyen CKAN yanıt biçimi: JSON nesnesi bekleniyordu.",
+                    url=url,
+                )
             if data.get("success"):
                 res = data.get("result")
-                if response_model:
-                    from pydantic import TypeAdapter
-
-                    return TypeAdapter(response_model).validate_python(res)
+                if response_model is not None:
+                    return _validate_response_model(res, response_model, url)
                 return res
+            raw_error = data.get("error")
+            if isinstance(raw_error, dict):
+                error_msg = str(
+                    raw_error.get("message")
+                    or raw_error.get("__type")
+                    or "Unknown CKAN error"
+                )
+            elif raw_error is not None:
+                error_msg = str(raw_error)
             else:
-                error_msg = data.get("error", {}).get("message", "Unknown CKAN error")
-                raise APIError(f"CKAN Error: {error_msg}", url=url)
+                error_msg = "Unknown CKAN error"
+            raise APIError(f"CKAN Error: {error_msg}", url=url)
 
         result = (
             await execute_with_retry(_fetch, self.retry_config)
@@ -394,7 +463,7 @@ class IzmirClient:
             else await _fetch()
         )
 
-        if self._cache and use_cache and result is not None:
+        if self._cache is not None and use_cache and result is not None:
             await self._cache.set(cache_key, result)
 
         return result
@@ -413,17 +482,15 @@ class IzmirClient:
             raise ValueError("Geçersiz veya boş resource_id.")
         clean_id = urllib.parse.quote(stripped_id, safe="")
         url = f"{self.ckan_dump_base_url.rstrip('/')}/{clean_id}?format=json"
-        cache_key = f"DUMP:{url}"
+        cache_key = f"DUMP:{url}{_response_model_cache_key(response_model)}"
 
-        if self._cache and use_cache:
+        if self._cache is not None and use_cache:
             cached = await self._cache.get(cache_key)
             if cached is not None:
                 return cached
 
         async def _fetch():
-            response = await self.fetch_raw(
-                url, timeout=30.0 if timeout is None else timeout
-            )
+            response = await self.fetch_raw(url, timeout=timeout)
             if not response.is_success:
                 raise APIError(
                     f"CKAN Dump API response error: {response.status_code}",
@@ -434,11 +501,9 @@ class IzmirClient:
                     url=url,
                 )
 
-            data = response.json()
-            if response_model:
-                from pydantic import TypeAdapter
-
-                return TypeAdapter(response_model).validate_python(data)
+            data = _parse_json_response(response, url)
+            if response_model is not None:
+                return _validate_response_model(data, response_model, url)
             return data
 
         result = (
@@ -447,7 +512,7 @@ class IzmirClient:
             else await _fetch()
         )
 
-        if self._cache and use_cache and result is not None:
+        if self._cache is not None and use_cache and result is not None:
             await self._cache.set(cache_key, result)
 
         return result
@@ -474,7 +539,7 @@ class IzmirClient:
         )
         cache_key = f"CSV:{url}:{delimiter}:{parse_numbers}:{str_cols_key}"
 
-        if self._cache and use_cache:
+        if self._cache is not None and use_cache:
             cached = await self._cache.get(cache_key)
             if cached is not None:
                 return cached
@@ -482,7 +547,7 @@ class IzmirClient:
         async def _fetch():
             response = await self.fetch_raw(
                 url,
-                timeout=30.0 if timeout is None else timeout,
+                timeout=timeout,
                 allowed_hosts=effective_hosts,
             )
             if not response.is_success:
@@ -508,7 +573,7 @@ class IzmirClient:
             else await _fetch()
         )
 
-        if self._cache and use_cache and result is not None:
+        if self._cache is not None and use_cache and result is not None:
             await self._cache.set(cache_key, result)
 
         return result

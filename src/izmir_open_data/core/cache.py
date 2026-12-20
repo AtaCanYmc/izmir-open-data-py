@@ -1,3 +1,4 @@
+import copy
 import time
 from typing import Any, Protocol
 
@@ -29,7 +30,11 @@ class MemoryCache:
         self._cache: dict[str, CacheEntry] = {}
 
     def _now_ms(self) -> float:
-        return time.time() * 1000
+        return time.monotonic() * 1000.0
+
+    @staticmethod
+    def _clone(value: Any) -> Any:
+        return copy.deepcopy(value)
 
     async def get(self, key: str) -> Any | None:
         entry = self._cache.get(key)
@@ -40,18 +45,23 @@ class MemoryCache:
             self._cache.pop(key, None)
             return None
 
-        return entry.value
+        return self._clone(entry.value)
 
     async def set(self, key: str, value: Any, ttl_ms: int | None = None) -> None:
+        now = self._now_ms()
         ttl = ttl_ms if (ttl_ms is not None and ttl_ms > 0) else self.default_ttl_ms
-        expires_at = self._now_ms() + ttl
+        expires_at = now + ttl
 
-        # FIFO eviction when capacity is reached and key is new
+        # Purge expired entries before FIFO eviction when capacity is reached
         if len(self._cache) >= self.max_items and key not in self._cache:
-            oldest_key = next(iter(self._cache))
-            self._cache.pop(oldest_key, None)
+            expired = [k for k, v in self._cache.items() if now > v.expires_at]
+            for k in expired:
+                self._cache.pop(k, None)
+            if len(self._cache) >= self.max_items:
+                oldest_key = next(iter(self._cache))
+                self._cache.pop(oldest_key, None)
 
-        self._cache[key] = CacheEntry(value=value, expires_at=expires_at)
+        self._cache[key] = CacheEntry(value=self._clone(value), expires_at=expires_at)
 
     async def delete(self, key: str) -> bool:
         return self._cache.pop(key, None) is not None
@@ -60,7 +70,13 @@ class MemoryCache:
         self._cache.clear()
 
     async def has(self, key: str) -> bool:
-        return (await self.get(key)) is not None
+        entry = self._cache.get(key)
+        if entry is None:
+            return False
+        if self._now_ms() > entry.expires_at:
+            self._cache.pop(key, None)
+            return False
+        return entry.value is not None
 
     def size(self) -> int:
         now = self._now_ms()

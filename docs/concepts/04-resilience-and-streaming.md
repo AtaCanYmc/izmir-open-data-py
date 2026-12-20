@@ -149,12 +149,9 @@ asyncio.run(main())
 
 ## 7. Security & Reliability Implications (Known Limitations)
 
-The following limitations are verified in the current `main` branch and tracked for upcoming reliability/streaming PRs:
+The following limitations remain open for upcoming streaming and monitoring PRs:
 
-- **`ParsingError` and `ValidationError` not yet raised by `IzmirClient`:** Both classes exist in `core/exceptions.py`, but `IzmirClient.get*()` currently lets raw `json.JSONDecodeError` and `pydantic.ValidationError` propagate.
-- **Retry classification edge cases:** `is_retryable_error()` still checks `str(code) in str(error)` (which can match unrelated error messages containing `"500"` or `"408"`) and checks `error.status_code in retry_status_codes` rather than `APIError.retryable`. Also, `IzmirClient(retry=None)` disables retries while calling `execute_with_retry(op, None)` directly uses `DEFAULT_RETRY_CONFIG`.
-- **Timeout propagation gaps:** `get_ckan_dump()`, `get_csv()`, and `stream_csv_rows()` default to a hardcoded `30.0`s timeout when `timeout=None` instead of inheriting `self.default_timeout`.
-- **`MemoryCache` and cache-key limitations:** `MemoryCache` uses wall-clock `time.time()` (not `time.monotonic()`), returns mutable `dict`/`list` objects by reference (caller mutation modifies the cached entry), `client.get()` omits `response_model` from `cache_key`, `elif cache:` in `IzmirClient.__init__` treats an empty custom `CacheProvider` with `__len__ == 0` as falsy, and `get_ckan()` builds unsorted JSON keys via `httpx.Response(200, json=v).text` while including `None` params omitted from the HTTP request.
+- **Retry config default discrepancy:** `IzmirClient(retry=None)` disables retries while calling `execute_with_retry(op, None)` directly uses `DEFAULT_RETRY_CONFIG`.
 - **`stream_csv_rows()` limitations:** Parses line-by-line with `csv.reader([line])` (breaking RFC-4180 multi-line quoted cells), yields 1 row when `max_rows=0`, and calls private `client._client.stream()` directly—bypassing `fetch_raw()`'s `TimeoutError`/`NetworkError` wrapping and retry layer.
 - **`CKANQueryBuilder.stream_batches()` limitations:** Defaults a missing `"total"` key to `0` (stopping after page 1), does not guard `batch_size <= 0`, and does not slice server-overshot batches to `max_records`.
 - **Health probe limitations:** `DEFAULT_HEALTH_PROBES` do not pass `use_cache=False`, `asyncio.wait_for()` timeouts report `error_code="ERROR"` instead of `"TIMEOUT"`, and empty list responses report `"healthy"` even when `expected_fields` are set.
