@@ -1,6 +1,10 @@
+import json
+
+import httpx
+import respx
 from typer.testing import CliRunner
 
-from izmir_open_data.cli import app
+from izmir_open_data.cli import app, format_csv
 
 runner = CliRunner()
 
@@ -8,9 +12,8 @@ runner = CliRunner()
 def test_cli_help():
     result = runner.invoke(app, ["--help"])
     assert result.exit_code == 0
-    assert "get" in result.output
-    assert "search" in result.output
-    assert "datastore" in result.output
+    for cmd in ("get", "search", "inspect", "datastore", "stats", "completion"):
+        assert cmd in result.output
 
 
 def test_cli_get_path_traversal():
@@ -23,3 +26,123 @@ def test_cli_datastore_invalid_id():
     result = runner.invoke(app, ["datastore", "invalid;id"])
     assert result.exit_code != 0
     assert "Geçersiz veya güvensiz" in result.output
+
+
+def test_format_csv_rfc4180():
+    out = format_csv([{"a": "1,2", "b": 'x"y'}, {"a": "3", "c": 4}])
+    assert out.splitlines() == ["a,b,c", '"1,2","x""y",', "3,,4"]
+
+
+@respx.mock
+def test_cli_search_with_fq_and_json_format():
+    route = respx.get("https://acikveri.bizizmir.com/api/3/action/package_search").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "success": True,
+                "result": {
+                    "count": 1,
+                    "results": [
+                        {
+                            "id": "ds-1",
+                            "name": "otopark",
+                            "title": "Otoparklar",
+                            "num_resources": 2,
+                            "organization": {"name": "ulasim"},
+                        }
+                    ],
+                },
+            },
+        )
+    )
+    result = runner.invoke(
+        app,
+        [
+            "search",
+            "otopark",
+            "--organization",
+            "ulasim",
+            "--tag",
+            "park",
+            "--sort",
+            "metadata_modified desc",
+            "--format",
+            "json",
+            "--compact",
+        ],
+    )
+    assert result.exit_code == 0
+    payload = json.loads(result.output)
+    assert payload["count"] == 1
+    assert (
+        route.calls[0].request.url.params["fq"] == "organization:ulasim AND tags:park"
+    )
+    assert route.calls[0].request.url.params["sort"] == "metadata_modified desc"
+
+
+@respx.mock
+def test_cli_inspect_and_stats():
+    respx.get("https://acikveri.bizizmir.com/api/3/action/package_show").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "success": True,
+                "result": {
+                    "id": "ds-1",
+                    "name": "otopark",
+                    "title": "Otopark",
+                    "resources": [
+                        {
+                            "id": "res-1",
+                            "name": "Liste",
+                            "format": "CSV",
+                            "url": "https://example.com/a.csv",
+                            "datastore_active": True,
+                        }
+                    ],
+                },
+            },
+        )
+    )
+    respx.get("https://acikveri.bizizmir.com/api/3/action/datastore_search").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "success": True,
+                "result": {
+                    "total": 3,
+                    "fields": [{"id": "ILCE", "type": "text"}],
+                    "records": [
+                        {"ILCE": "KONAK"},
+                        {"ILCE": "KONAK"},
+                        {"ILCE": "BORNOVA"},
+                    ],
+                },
+            },
+        )
+    )
+
+    inspect_res = runner.invoke(app, ["inspect", "otopark", "--format", "json"])
+    assert inspect_res.exit_code == 0
+    inspect_data = json.loads(inspect_res.output)
+    assert inspect_data["resources"][0]["fields"][0]["id"] == "ILCE"
+
+    stats_res = runner.invoke(
+        app, ["stats", "res-1", "--by", "ILCE", "--format", "json"]
+    )
+    assert stats_res.exit_code == 0
+    stats_data = json.loads(stats_res.output)
+    assert stats_data["breakdown"] == [
+        {"value": "KONAK", "count": 2},
+        {"value": "BORNOVA", "count": 1},
+    ]
+
+
+def test_cli_completion():
+    for shell in ("bash", "zsh", "fish"):
+        res = runner.invoke(app, ["completion", shell])
+        assert res.exit_code == 0
+        assert "izmir-data" in res.output
+
+    bad = runner.invoke(app, ["completion", "powershell"])
+    assert bad.exit_code == 2
