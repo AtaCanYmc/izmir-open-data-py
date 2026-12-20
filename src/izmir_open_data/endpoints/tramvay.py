@@ -69,6 +69,13 @@ TRAMVAY_DURAK_MESAFE_URLS = {
     "cigili": "https://acikveri.bizizmir.com/dataset/b43d973e-8b98-4572-a944-dc39373ab7cb/resource/b29426e4-39ae-4b89-8bbd-be6104161fb7/download/tramvay-cigili-durak-mesafeleri.csv",
 }
 
+TRAMVAY_DURAK_MESAFE_CONFIG: dict[TramvayHatTipi, dict[str, str]] = {
+    "karsiyaka": {"url": TRAMVAY_DURAK_MESAFE_URLS["karsiyaka"], "delimiter": ";"},
+    "konak-sag": {"url": TRAMVAY_DURAK_MESAFE_URLS["konak-sag"], "delimiter": ";"},
+    "konak-sol": {"url": TRAMVAY_DURAK_MESAFE_URLS["konak-sol"], "delimiter": ";"},
+    "cigili": {"url": TRAMVAY_DURAK_MESAFE_URLS["cigili"], "delimiter": ","},
+}
+
 
 class TramvayEndpoint(BaseEndpoint):
     async def get_hat_list(self) -> list[TramvayHatti]:
@@ -127,5 +134,5 @@ class TramvayEndpoint(BaseEndpoint):
         Her istasyonun bir önceki istasyona olan mesafesini metre cinsinden içerir.
         Kaynak: https://acikveri.bizizmir.com/dataset/tramvay-durak-mesafeleri
         """
-        url = TRAMVAY_DURAK_MESAFE_URLS[hat]
-        return await self._client.get_csv(url)
+        config = TRAMVAY_DURAK_MESAFE_CONFIG[hat]
+        return await self._client.get_csv(config["url"], delimiter=config["delimiter"])

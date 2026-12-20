@@ -1,3 +1,4 @@
+from collections.abc import Iterable
 from typing import Any
 
 from izmir_open_data.core.client import IzmirClient
@@ -111,6 +112,8 @@ class MockIzmirClient(IzmirClient):
         url: str,
         delimiter: str = ";",
         *,
+        parse_numbers: bool = True,
+        string_columns: Iterable[str] | None = None,
         timeout: float | None = None,
         use_cache: bool = True,
     ) -> list[dict[str, Any]]:
