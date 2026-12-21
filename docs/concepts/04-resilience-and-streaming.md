@@ -129,7 +129,7 @@ asyncio.run(main())
 - **Pagination & streaming ([`core/stream.py`](../../src/izmir_open_data/core/stream.py), [`endpoints/ckan_query_builder.py`](../../src/izmir_open_data/endpoints/ckan_query_builder.py)):**
   - Generic paging helpers `stream_batches()` and `stream_records()`.
   - CKAN async generators `paginate_packages()`, `paginate_datastore()`, `stream_datastore_ndjson()`, and `CKANQueryBuilder` (`stream_batches()`, `stream()`, `fetch_all()`).
-  - Line-by-line CSV streaming via `stream_csv_rows()`.
+  - Incremental CSV streaming via `stream_csv_rows()` preserves complete logical records, including multiline quoted fields.
 - **Health monitoring ([`core/monitoring.py`](../../src/izmir_open_data/core/monitoring.py)):**
   - `HealthProbe`, `EndpointHealthResult`, `HealthReport`, `DEFAULT_HEALTH_PROBES`, `check_endpoint_health()`, and concurrent `check_api_health()` (`asyncio.gather`).
 
@@ -152,7 +152,7 @@ asyncio.run(main())
 The following limitations remain open for upcoming streaming and monitoring PRs:
 
 - **Retry config default discrepancy:** `IzmirClient(retry=None)` disables retries while calling `execute_with_retry(op, None)` directly uses `DEFAULT_RETRY_CONFIG`.
-- **`stream_csv_rows()` limitations:** Parses line-by-line with `csv.reader([line])` (breaking RFC-4180 multi-line quoted cells), yields 1 row when `max_rows=0`, and calls private `client._client.stream()` directly—bypassing `fetch_raw()`'s `TimeoutError`/`NetworkError` wrapping and retry layer.
+- **`stream_csv_rows()` reliability:** Preserves quoted newlines across incoming chunks, enforces `max_rows` on complete records, and makes no HTTP request for non-positive limits. Transport failures and CSV parser failures produce SDK `TimeoutError`, `NetworkError`, or `ParsingError`. HTTP errors include `Retry-After` metadata when present. Memory scales with the current logical record and incoming chunk. Automatic retries are disabled because a caller may already have consumed records. Use `contextlib.aclosing()` when breaking out of iteration early to close the response promptly.
 - **CKAN automatic pagination:** `paginate_packages()`, `paginate_datastore()`, and `CKANQueryBuilder.stream_batches()` advance by the number of returned records and continue through short pages when a valid total indicates more records. Without a valid total, a short page ends the scan. Empty pages always terminate, record caps are enforced even when the server returns too many records, and the query builder rejects non-positive batch sizes. Upstream changes or repeated pages can still cause duplicate or missing records; callers can bound scans with record or page limits.
 - **Health probe limitations:** `DEFAULT_HEALTH_PROBES` do not pass `use_cache=False`, `asyncio.wait_for()` timeouts report `error_code="ERROR"` instead of `"TIMEOUT"`, and empty list responses report `"healthy"` even when `expected_fields` are set.
 
@@ -162,6 +162,7 @@ The following limitations remain open for upcoming streaming and monitoring PRs:
 - Typed errors, `Retry-After` cap, timeout/network wrapping, `use_cache=False`: [`tests/test_p0_reliability.py`](../../tests/test_p0_reliability.py) (`test_typed_errors_metadata`, `test_parse_retry_after`, `test_execute_with_retry_respects_retry_after_cap`, `test_client_wraps_timeout_and_network_errors`, `test_client_use_cache_false_bypasses_cache`)
 - TTL & FIFO cache: [`tests/test_cache.py`](../../tests/test_cache.py) (`test_memory_cache_set_and_get`, `test_memory_cache_expiry`, `test_memory_cache_fifo_eviction`, `test_memory_cache_delete_and_clear`, `test_client_cache_prevents_duplicate_requests`)
 - Streaming, pagination & CKAN query builder: [`tests/test_stream.py`](../../tests/test_stream.py) (`test_stream_batches_and_records`, `test_stream_max_records`, `test_ckan_query_stream`), [`tests/test_ckan.py`](../../tests/test_ckan.py) (`test_ckan_query_builder_params`, `test_ckan_query_execute`, `test_ckan_query_fetch_all`), [`tests/test_monitoring_streaming.py`](../../tests/test_monitoring_streaming.py) (`test_check_api_health_statuses`, `test_stream_csv_rows_and_ndjson_and_pagination`)
+- CSV streaming: [`tests/test_stream_csv.py`](../../tests/test_stream_csv.py) covers chunked multiline records, row limits, typed errors, cancellation and explicit response closure.
 
 ## 9. Related Implementation Files
 
