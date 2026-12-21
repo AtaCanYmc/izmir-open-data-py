@@ -49,6 +49,16 @@ eczaneler = await client.get("ibb/nobetcieczaneler", response_model=list[Eczane]
 print(eczaneler[0].Adi)
 ```
 
+Yeni Açık Veri API’si `open_data_base_url` ile yapılandırılır (varsayılan `https://acikveriwapi.izmir.bel.tr/`). `get_open_data(path, params=..., response_model=...)` bu API’ye erişirken mevcut önbellek, yeniden deneme ve istemci güvenlik davranışlarını kullanır. İZSU ve ESHOT'un yeni tipli metotları bu adresi kullanır.
+
+```python
+seferler = await client.eshot.get_hat_hareket_saatleri(5, 1)
+sayfa = await client.izsu.get_tarife_listesi(limit=100)
+otoparklar = await client.otopark.get_list(timeout=120)
+```
+
+ESHOT hat seferlerinin `Data`, İZSU tesis raporlarının `data` ve sayfalı İZSU sorgularının `value` alanında doğrulanmış kayıtlar bulunur. Örneğin `to_dataframe(sayfa.value)`.
+
 Ham CBS yanıtları kayıtları `onemliyer` anahtarı altında döndürür. `to_geojson()`, `to_dataframe()` ve `to_polars()` hem bu sarmalayıcıyı hem de Pydantic nesnelerini kendileri açar.
 
 Katman yolları [CBS şartnamesinde](specs/CBS.md) listelenir. Model takma adları, isteğe bağlı doğrulama ve şema dayanıklılığı için bkz. [Schemas & validation](concepts/05-schemas-and-validation.md).

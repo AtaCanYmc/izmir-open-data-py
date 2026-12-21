@@ -7,6 +7,12 @@ class Plaj(DefaultOnemliYer):
 
 
 class PlajEndpoint(BaseEndpoint):
+    async def get_mavi_bayrakli_plajlar_list(self) -> OnemliYerWrapper[Plaj]:
+        """Get locations of Blue Flag beaches."""
+        return await self._client.get(
+            "ibb/cbs/mavibayrakplajlar", response_model=OnemliYerWrapper[Plaj]
+        )
+
     async def get_plajlar_list(self) -> OnemliYerWrapper[Plaj]:
         """
         Plajlar konum bilgilerini içeren web servisi.

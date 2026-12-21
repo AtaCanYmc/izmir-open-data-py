@@ -1,4 +1,4 @@
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from typing import Any
 
 from izmir_open_data.core.client import IzmirClient
@@ -44,6 +44,27 @@ class MockIzmirClient(IzmirClient):
         else:
             data = self.fixtures.get(clean_path, [])
 
+        if response_model:
+            from pydantic import TypeAdapter
+
+            return TypeAdapter(response_model).validate_python(data)
+        return data
+
+    async def get_open_data(
+        self,
+        path: str,
+        response_model: Any = None,
+        *,
+        params: Mapping[str, str | int | float | bool | None] | None = None,
+        timeout: float | None = None,
+        use_cache: bool = True,
+    ) -> Any:
+        self.recorded_calls.append(
+            {"type": "open_data", "path": path, "params": params}
+        )
+        if self.simulate_error:
+            raise self.simulate_error
+        data = self.fixtures.get(path.lower(), [])
         if response_model:
             from pydantic import TypeAdapter
 

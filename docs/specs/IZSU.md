@@ -9,7 +9,30 @@
 - **Veri Formatı:** JSON
 
 > [!WARNING] Canlı API Durumu ve Mimari Göç
-> `openapi.izmir.bel.tr/api/izsu/*` ana servisleri sunucu tarafında HTTP 500 hatası döndürmektedir. İzmir Büyükşehir Belediyesi güncel verileri CKAN Portalı (`5c2ad5b0-f681-45a6-b72c-170791ea8f50`) ve `acikveriwapi.izmir.bel.tr/AcikVeriIzsuApi/*` uç noktalarına taşımıştır. SDK her iki yapıyı da destekleyecek şekilde hazırlanmıştır.
+> Eski baraj, kuyu, doluluk ve kalite analizi servisleri HTTP 410 döndürmektedir. Güncel servisler `acikveriwapi.izmir.bel.tr/AcikVeriIzsuApi/` altında yayımlanır. SDK yeni UUID tabanlı modelleri ayrı metotlarla sunar. Eski metotlar ve yanıt sözleşmeleri korunmuştur.
+
+Güncel [API tanımı](https://acikveriwapi.izmir.bel.tr/openapi/izsu-api.json) ile uyumlu kullanım
+
+```python
+tesisler = await client.izsu.get_baraj_tesisleri()
+doluluk = await client.izsu.get_baraj_su_durumu()
+tesis = next(t for t in tesisler.data or [] if t.showAnalysisStatus)
+rapor = await client.izsu.get_su_kalite_raporu(tesis.id)
+gruplu_rapor = await client.izsu.get_su_kalite_raporu_gruplu(tesis.id)
+```
+
+Analiz tarihini isteğe bağlı olarak `analysis_date` ile belirtebilirsiniz. Ölçüm sonucu ve standart alanları, ondalık virgül ve limit ifadelerini korumak için metin olarak döndürülür.
+
+Ayrıca güncel [abone ve tarife API'si](https://acikveriwapi.izmir.bel.tr/openapi/izsu.json) üzerinden sayfalı sorgular yapılabilir.
+
+```python
+sayfa = await client.izsu.get_abone_sayilari(2026, 3, limit=100)
+tarifeler = await client.izsu.get_tarife_listesi(limit=100)
+kayiplar = await client.izsu.get_su_kayiplari(limit=100)
+faturalar = await client.izsu.get_askida_fatura_listesi(limit=100)
+```
+
+Sayfalı yanıtların `value` alanında kayıtlar, `total` alanında filtrelenmiş toplam kayıt sayısı bulunur. `offset`, `filter_query` ve `order_by` isteğe bağlıdır.
 
 ---
 

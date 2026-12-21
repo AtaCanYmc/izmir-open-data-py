@@ -105,7 +105,7 @@ asyncio.run(main())
 - **Fail-fast base URL validation:** `validate_base_url()` rejects non-HTTP(S) schemes, control characters, userinfo (`user:pass@host`), backslashes, and invalid ports during `__init__`.
 - **Backward compatibility discipline:**
   - Most endpoint methods intentionally return raw `dict`/`list` payloads so callers indexing `item["Adi"]` do not break when schemas evolve; Pydantic validation is opt-in via `response_model=` where not already enabled.
-  - Endpoints whose upstream municipal service returns HTTP 404 emit `DeprecationWarning` (e.g., `izban.get_hareket_saatleri`, `tramvay.get_sefer_list`, `spor.get_*_list`) instead of being abruptly removed.
+  - Endpoints whose upstream municipal service returns HTTP 404 emit `DeprecationWarning` (e.g., `tramvay.get_sefer_list`, `spor.get_*_list`) instead of being abruptly removed.
 
 ## 8. How We Test It
 

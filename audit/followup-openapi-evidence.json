@@ -1,0 +1,160 @@
+{
+  "source": "https://acikveriwapi.izmir.bel.tr/openapi/izsu.json",
+  "retrieved_utc": "2026-12-21T00:11:30Z",
+  "server": [
+    {
+      "url": "https://acikveriwapi.izmir.bel.tr"
+    }
+  ],
+  "operations": {
+    "/AcikVeriIzsu/askida-fatura-listesi": {
+      "method": "GET",
+      "operation_summary": "Askıda Fatura",
+      "parameters": [
+        {
+          "name": "$filter",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "$select",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "$orderby",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "$top",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer"
+          }
+        },
+        {
+          "name": "$skip",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer"
+          }
+        },
+        {
+          "name": "$count",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "boolean"
+          }
+        }
+      ],
+      "response_codes": [
+        "200",
+        "502",
+        "504"
+      ]
+    },
+    "/AcikVeriIzsu/yillik-mahalle-bazli-tuketim-oranlari/{yil}/{ay}": {
+      "method": "GET",
+      "operation_summary": "Mahalle Bazlı Su Tüketimi",
+      "parameters": [
+        {
+          "name": "yil",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        },
+        {
+          "name": "ay",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        },
+        {
+          "name": "$filter",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "$select",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "$orderby",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "$top",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer"
+          }
+        },
+        {
+          "name": "$skip",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer"
+          }
+        },
+        {
+          "name": "$count",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "boolean"
+          }
+        }
+      ],
+      "response_codes": [
+        "200",
+        "400",
+        "502",
+        "504"
+      ]
+    }
+  },
+  "notes": {
+    "billing": "Operation description explicitly identifies both Askıda Fatura Rakamları ve Başvurular and Askıdan Alınan Fatura Listesi as reports represented by the route. No path parameters.",
+    "water": "Four-digit year, month 1–12 (padded or unpadded). OData filtering applies to cached full dataset, so top=1 may not avoid upstream retrieval timeout. API fields document total consumption m³ and read subscriber counts."
+  }
+}

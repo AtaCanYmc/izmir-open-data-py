@@ -62,6 +62,7 @@ Metotların çoğu ham JSON (`dict` veya `list`) döndürür; ayrıntı için [D
 | `get_duraga_yaklasan_otobus_list()` | Bir durağa yaklaşan otobüslerin listesi, konumu ve diğer bilgilerini içeren web servisi. |
 | `get_duraklar()` | ESHOT otobüs duraklarının listesini içeren web servisi (CSV). |
 | `get_hareket_saatleri()` | ESHOT otobüs hareket saatlerini içeren web servisi (CSV). |
+| `get_hat_hareket_saatleri(hat_no, yon, tarih=None)` | Tek hat, yön ve tarih için doğrulanmış hareket saatleri. |
 | `get_hat_guzergahlari()` | ESHOT hat güzergahlarını içeren web servisi (CSV). |
 | `get_hat_otobus_konumlari()` | Numarası girilen hatta ait otobüslerin anlık konum bilgilerini içeren web servisi. |
 | `get_hatlar()` | ESHOT hatlarının listesini içeren web servisi (CSV). |
@@ -95,7 +96,7 @@ Metotların çoğu ham JSON (`dict` veya `list`) döndürür; ayrıntı için [D
 | `get_durak_mesafeleri()` | İZBAN istasyonları arasındaki mesafe bilgilerini içeren web servisi (CSV). |
 | `get_hareket_saatleri()` | Banliyö hareket saatlerini içeren web servisi. |
 | `get_istasyon_list()` | Banliyö İstasyonlarının konum bilgileri içeren web servisi. |
-| `get_tarife()` | Banliyö fiyat tarifesi bilgisini içeren web servisi. |
+| `get_tarife(..., htt_mi)` | Banliyö fiyat tarifesi. Halk Taşıt parametresi boolean, 0/1 veya `"true"`/`"false"` kabul eder. |
 
 ## İzmirim Kart (`client.izmirimkart`)
 
@@ -108,14 +109,24 @@ Metotların çoğu ham JSON (`dict` veya `list`) döndürür; ayrıntı için [D
 | Metot | Açıklama |
 | --- | --- |
 | `get_ariza_kaynakli_kesinti_list()` | Arıza kaynaklı düzensiz su kesintilerinin ilçe, mahalle, kesinti süresi, sebebi ve açıklama verilerini içeren web servisi. |
-| `get_baraj_doluluk_oranlari()` | Barajların doluluk oranlarını içeren web servisi. |
-| `get_baraj_su_kalite_raporlari()` | Baraj su kalite raporlarını içeren web servisi. |
-| `get_baraj_ve_kuyu_list()` | Baraj ve kuyuların listesi ve konum bilgilerini içeren web servisi. |
+| `get_baraj_doluluk_oranlari()` | Eski servis (HTTP 410); güncel metot `get_baraj_su_durumu()`. |
+| `get_baraj_su_kalite_raporlari()` | Eski servis (HTTP 410); güncel metot `get_su_kalite_raporu()`. |
+| `get_baraj_ve_kuyu_list()` | Eski servis (HTTP 410); güncel metot `get_baraj_tesisleri()`. |
 | `get_gunluk_su_uretimi()` | Günlük su üretimi miktarlarını içeren web servisi. |
-| `get_haftalik_su_analizi()` | Güncel haftalık analiz sonuçlarını içeren web servisi. |
+| `get_haftalik_su_analizi()` | Eski servis (HTTP 410); güncel metot `get_su_kalite_raporu_gruplu()`. |
 | `get_izsu_sube_list()` | Şube adresleri, telefonları ve konum bilgilerini içeren web servisi. |
 | `get_izsu_vezne_list()` | Vezne adresleri, telefonları ve konum bilgilerini içeren web servisi. |
 | `get_su_uretimi_dagilimi()` | Su üretiminin aylara ve kaynaklara göre dağılımını içeren web servisi. |
+| `get_baraj_tesisleri()` | UUID ile tanımlanan baraj, kuyu ve tesisler. |
+| `get_baraj_su_durumu(tarih=None, yil=None)` | Güncel veya seçilen dönem için su seviyesi ve doluluk bilgileri. |
+| `get_su_kalite_raporu(facility_id, analysis_date=None)` | Tesise ait düz analiz sonuçları. |
+| `get_su_kalite_raporu_gruplu(facility_id, analysis_date=None)` | Analiz türlerine göre gruplandırılmış sonuçlar. |
+| `get_tarife_listesi(...)` | Su ve atık su tarifeleri (sayfalı). |
+| `get_abone_sayilari(yil, ay=None, ...)` | Yıllık veya aylık abone sayıları (sayfalı). |
+| `get_su_kayiplari(...)` | İlçe bazlı su kayıp bilançosu (sayfalı). |
+| `get_askida_fatura_listesi(...)` | İlçe ve mahalle bazlı askıda fatura kayıtları (sayfalı). |
+
+Güncel tesis ve kalite metotları `data` alanında tipli kayıtlar döndürür. Sayfalı metotlar `limit`, `offset`, `filter_query` ve `order_by` parametrelerini kabul eder. Yanıtta `value` kayıtları ve varsa `total` alanı bulunur.
 
 ## İZTEK (`client.iztek`)
 
@@ -163,6 +174,7 @@ Metotların çoğu ham JSON (`dict` veya `list`) döndürür; ayrıntı için [D
 | --- | --- |
 | `get_durak_mesafeleri()` | Metro istasyonları arasındaki mesafe bilgilerini içeren web servisi (CSV). |
 | `get_istasyon_list()` | Metro istasyonları sıra ve konum verisi bilgileri içeren web servis. |
+| `get_sefer_sikliklari()` | Metro seferlerinin zaman aralıkları ve sıklıkları. |
 
 ## Muhtarlıklar (`client.muhtarliklar`)
 
@@ -174,7 +186,7 @@ Metotların çoğu ham JSON (`dict` veya `list`) döndürür; ayrıntı için [D
 
 | Metot | Açıklama |
 | --- | --- |
-| `get_list()` | Otoparkların konumu, dolu-boş adetleri, çalışma saatleri bilgilerini içeren web servisi. |
+| `get_list(timeout=None)` | Otoparkların konumu, doluluk ve çalışma saatleri. Yavaş yanıtlar için `timeout=120` kullanılabilir. |
 | `get_ucretler()` | İzelman otopark ücretlerini içeren web servisi (CKAN). |
 
 ## Pazarlar (`client.pazarlar`)
@@ -193,6 +205,7 @@ Metotların çoğu ham JSON (`dict` veya `list`) döndürür; ayrıntı için [D
 | `get_hamamlar_list()` | Hamamlar konum bilgilerini içeren web servisi. |
 | `get_kaplicalar_list()` | Kaplıcalar konum bilgilerini içeren web servisi. |
 | `get_plajlar_list()` | Plajlar konum bilgilerini içeren web servisi. |
+| `get_mavi_bayrakli_plajlar_list()` | Mavi Bayraklı plajların konum bilgileri. |
 
 ## Sağlık (`client.saglik`)
 
@@ -323,7 +336,7 @@ Metotların çoğu ham JSON (`dict` veya `list`) döndürür; ayrıntı için [D
 | `get_ana_arter_hiz_ve_sure(...)` | Ana arterler günlük hız ve seyahat süresi verilerini sorgular (CKAN). |
 | `get_vms_panolari(...)` | Işıklı Şehir Yönlendirme Panoları (VMS) konum ve boyut bilgilerini sorgular (CKAN). |
 | `get_arac_sayim_verileri(...)` | Ana arterler araç sayım verilerini sorgular (CKAN). |
-| `get_otoparklar()` | Canlı otopark doluluk ve konum verilerini getirir. |
+| `get_otoparklar(timeout=None)` | Canlı otopark doluluk ve konum verilerini getirir. Yavaş yanıtlar için `timeout=120` kullanılabilir. |
 | `get_kameralar()` | Trafik izleme kameralarını getirir (CSV). |
 | `dump_ana_arter_hiz_ve_sure()` | Ana arter hız ve süre verilerini toplu JSON olarak indirir. |
 | `dump_arac_sayim_verileri()` | Araç sayım verilerini toplu JSON olarak indirir. |

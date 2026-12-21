@@ -24,7 +24,22 @@ class MetroDurakMesafesi(BaseModel):
     MESAFE: float | int | str
 
 
+class MetroSeferSikligi(BaseModel):
+    Sira: int
+    BaslangicSaati: str
+    BitisSaati: str
+    TarifeId: int
+    SeferId: int
+    Aralik: float
+
+
 class MetroEndpoint(BaseEndpoint):
+    async def get_sefer_sikliklari(self) -> list[MetroSeferSikligi]:
+        """Get planned service frequencies and their time intervals."""
+        return await self._client.get(
+            "metro/sefersaatleri", response_model=list[MetroSeferSikligi]
+        )
+
     async def get_istasyon_list(self) -> list[MetroIstasyonu]:
         """
         Metro istasyonları sıra ve konum verisi bilgileri içeren web servis.

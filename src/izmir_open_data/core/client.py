@@ -1,6 +1,6 @@
 import json
 import urllib.parse
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from functools import lru_cache
 from typing import Any, get_args, get_origin
 
@@ -140,12 +140,17 @@ class IzmirClient:
         retry: bool | RetryConfig | None = None,
         timeout: float = 30.0,
         allowed_csv_hosts: Iterable[str] | None = None,
+        *,
+        open_data_base_url: str = "https://acikveriwapi.izmir.bel.tr/",
     ):
         self.api_key = api_key
         self.base_url = validate_base_url(base_url, "base_url")
         self.ckan_base_url = validate_base_url(ckan_base_url, "ckan_base_url")
         self.ckan_dump_base_url = validate_base_url(
             ckan_dump_base_url, "ckan_dump_base_url"
+        )
+        self.open_data_base_url = validate_base_url(
+            open_data_base_url, "open_data_base_url"
         )
         self.retry_config = retry
         self.default_timeout = timeout
@@ -342,7 +347,50 @@ class IzmirClient:
         url = f"{self.base_url.rstrip('/')}/{normalized_path}"
         if extract_origin(url) != extract_origin(self.base_url):
             raise ValueError(f"Geçersiz veya güvensiz istek yolu: {path}")
-        cache_key = f"GET:{url}{_response_model_cache_key(response_model)}"
+        return await self._get_json(
+            url, response_model, timeout=timeout, use_cache=use_cache
+        )
+
+    async def get_open_data(
+        self,
+        path: str,
+        response_model: Any = None,
+        *,
+        params: Mapping[str, str | int | float | bool | None] | None = None,
+        timeout: float | None = None,
+        use_cache: bool = True,
+    ) -> Any:
+        """Fetch JSON from the municipality's newer Open Data API."""
+        normalized_path = validate_relative_path(path)
+        if "?" in normalized_path or "#" in normalized_path:
+            raise ValueError("Pass query parameters through params.")
+        url = f"{self.open_data_base_url.rstrip('/')}/{normalized_path}"
+        if extract_origin(url) != extract_origin(self.open_data_base_url):
+            raise ValueError(f"Geçersiz veya güvensiz istek yolu: {path}")
+        query = urllib.parse.urlencode(
+            sorted(
+                (key, str(value).lower() if isinstance(value, bool) else value)
+                for key, value in (params or {}).items()
+                if value is not None
+            )
+        )
+        if query:
+            url += f"?{query}"
+        return await self._get_json(
+            url, response_model, timeout=timeout, use_cache=use_cache, open_data=True
+        )
+
+    async def _get_json(
+        self,
+        url: str,
+        response_model: Any,
+        *,
+        timeout: float | None,
+        use_cache: bool,
+        open_data: bool = False,
+    ) -> Any:
+        prefix = "OPEN_DATA" if open_data else "GET"
+        cache_key = f"{prefix}:{url}{_response_model_cache_key(response_model)}"
 
         if self._cache is not None and use_cache:
             cached = await self._cache.get(cache_key)
@@ -363,6 +411,25 @@ class IzmirClient:
             if response.status_code == 204:
                 return None
             data = _parse_json_response(response, url)
+            if open_data and isinstance(data, dict):
+                if data.get("ok") is False or data.get("Kod", 0) not in (0, "0"):
+                    status = data.get("statusCode")
+                    if isinstance(status, str) and status.isdecimal():
+                        status = int(status)
+                    if not isinstance(status, int) or not 400 <= status <= 599:
+                        status = None
+                    raise APIError(
+                        str(
+                            data.get("errorMessage")
+                            or data.get("Mesaj")
+                            or "Open Data API error"
+                        ),
+                        status,
+                        retry_after_ms=parse_retry_after(
+                            response.headers.get("Retry-After")
+                        ),
+                        url=url,
+                    )
             if response_model is not None:
                 return _validate_response_model(data, response_model, url)
             return data

@@ -1,0 +1,37 @@
+{"slug": "hatta-ait-otobuslerin-anlik-konum-bilgileri", "method": "eshot.get_hat_otobus_konumlari", "args": {"hat_id": 1}, "result": "success", "response_type": "dict", "length": 3}
+{"slug": "hattin-duraga-yaklasan-otobusleri", "method": "eshot.get_hattin_yaklasan_otobusleri", "args": {"hat_id": 1, "durak_id": 10001}, "result": "success", "response_type": "list", "length": 0}
+{"slug": "cocuk-ve-genclik-merkezleri-konum-verisi", "method": "sosyal.get_cocuk_genclik_merkezleri_list", "args": {}, "result": "success", "response_type": "OnemliYerWrapper[SosyalHizmetMerkezi]", "length": null}
+{"slug": "fuarlar-konum-verisi", "method": "plaj.get_fuar_list", "args": {}, "result": "success", "response_type": "OnemliYerWrapper[Plaj]", "length": null}
+{"slug": "cografi-yer-sekilleri", "method": "cografi.get_ada_yarimada_list", "args": {}, "result": "success", "response_type": "dict", "length": 5}
+{"slug": "hava-kalitesi-olcum-istasyonlari-konum-verisi", "method": "iklim.get_hava_kalitesi_istasyonlari", "args": {}, "result": "success", "response_type": "list", "length": 9}
+{"slug": "itfaiye-gruplari", "method": "itfaiye.get_gruplar", "args": {}, "result": "success", "response_type": "dict", "length": 5}
+{"slug": "hamamlar-konum-verisi", "method": "plaj.get_hamamlar_list", "args": {}, "result": "success", "response_type": "OnemliYerWrapper[Plaj]", "length": null}
+{"slug": "havaalanlari", "method": "tren.get_havaalani_list", "args": {}, "result": "success", "response_type": "dict", "length": 5}
+{"slug": "izban-banliyo-fiyat-tarifesi-servisi", "method": "izban.get_tarife", "args": {"binis_istasyonu_id": 1, "inis_istasyonu_id": 2, "aktarma": 0, "htt_mi": 0}, "result": "error", "error": "API response error: 400"}
+{"slug": "kamu-kurum-ve-kuruluslari", "method": "egitim.get_halk_egitim_list", "args": {}, "result": "success", "response_type": "dict", "length": 5}
+{"slug": "kaplicalar-konum-verisi", "method": "plaj.get_kaplicalar_list", "args": {}, "result": "success", "response_type": "OnemliYerWrapper[Plaj]", "length": null}
+{"slug": "kosk-ve-konaklar-konum-verisi", "method": "tarihi.get_kosk_ve_konaklar_list", "args": {}, "result": "success", "response_type": "dict", "length": 5}
+{"slug": "egitim-kurumlari", "method": "egitim.get_anaokullar_list", "args": {}, "result": "success", "response_type": "dict", "length": 5}
+{"slug": "kutuphaneler", "method": "kutuphane.get_kutuphaneler_list", "args": {}, "result": "success", "response_type": "OnemliYerWrapper[KulturMekani]", "length": null}
+{"slug": "kultur-ve-sanat-merkezleri", "method": "kutuphane.get_galeri_ve_salonlar_list", "args": {}, "result": "success", "response_type": "OnemliYerWrapper[KulturMekani]", "length": null}
+{"slug": "noktaya-yakin-duraklar", "method": "eshot.get_yakin_durak_list", "args": {"enlem": 38.42, "boylam": 27.13}, "result": "success", "response_type": "list", "length": 7}
+{"slug": "antik-kent-konum-verisi", "method": "tarihi.get_antik_kentler_list", "args": {}, "result": "success", "response_type": "dict", "length": 5}
+{"slug": "izbb-hizmet-noktalari", "method": "hizmet.get_hizmet_nokta_list", "args": {}, "result": "success", "response_type": "dict", "length": 5}
+{"slug": "antik-kent-yapilari", "method": "tarihi.get_antik_kent_yapilari_list", "args": {}, "result": "success", "response_type": "dict", "length": 5}
+{"slug": "plajlar-konum-verisi", "method": "plaj.get_plajlar_list", "args": {}, "result": "success", "response_type": "OnemliYerWrapper[Plaj]", "length": null}
+{"slug": "meydanlar-konum-verisi", "method": "cografi.get_meydanlar_list", "args": {}, "result": "success", "response_type": "dict", "length": 5}
+{"slug": "sosyal-hizmet-merkezleri", "method": "sosyal.get_aile_dayanisma_merkezleri_list", "args": {}, "result": "success", "response_type": "OnemliYerWrapper[SosyalHizmetMerkezi]", "length": null}
+{"slug": "sehirlerarasi-terminaller", "method": "tren.get_otobus_terminalleri_list", "args": {}, "result": "success", "response_type": "dict", "length": 5}
+{"slug": "muzeler-konum-verisi", "method": "kutuphane.get_muzeler_list", "args": {}, "result": "success", "response_type": "OnemliYerWrapper[KulturMekani]", "length": null}
+{"slug": "saglik-kurumlari", "method": "saglik.get_acil_yardim_istasyonlari_list", "args": {}, "result": "success", "response_type": "OnemliYerWrapper[SaglikKurumu]", "length": null}
+{"slug": "tramvay-seferleri", "method": "tramvay.get_sefer_siklik_list", "args": {"sefer_id": 1}, "result": "success", "response_type": "list", "length": 19}
+{"slug": "tarihi-su-yapilari-konum-verisi", "method": "tarihi.get_tarihi_su_yapilari_list", "args": {}, "result": "success", "response_type": "dict", "length": 5}
+{"slug": "tarihi-carsi-ve-hanlar-konum-verisi", "method": "tarihi.get_tarihi_carsi_hanlar_list", "args": {}, "result": "success", "response_type": "dict", "length": 5}
+{"slug": "kule-anit-ve-heykeller-konum-verisi", "method": "tarihi.get_kule_anit_heykeller_list", "args": {}, "result": "success", "response_type": "dict", "length": 5}
+{"slug": "tarihi-yapilar-konum-verisi", "method": "tarihi.get_tarihi_yapilar_list", "args": {}, "result": "success", "response_type": "dict", "length": 5}
+{"slug": "otopark-doluluk-ve-lokasyon-bilgileri", "method": "izum.get_otoparklar", "args": {}, "result": "error", "error": "İstek zaman aşımına uğradı (15000 ms)"}
+{"slug": "otopark-doluluk-ve-lokasyon-bilgileri", "method": "otopark.get_list", "args": {}, "result": "error", "error": "İstek zaman aşımına uğradı (15000 ms)"}
+{"slug": "izban-banliyo-fiyat-tarifesi-servisi", "method": "izban.get_tarife", "args": [1, 2, 0, 1], "result": "error", "error": "API response error: 400"}
+{"slug": "izban-banliyo-fiyat-tarifesi-servisi", "method": "izban.get_tarife", "args": [1, 2, 1, 1], "result": "error", "error": "API response error: 400"}
+{"slug": "izban-banliyo-fiyat-tarifesi-servisi", "method": "izban.get_tarife", "args": [1, 2, 1, 0], "result": "error", "error": "API response error: 400"}
+{"slug": "izban-banliyo-fiyat-tarifesi-servisi", "method": "izban.get_tarife", "args": [1, 2, 0, "false"], "result": "success", "response_type": "dict", "note": "String input outside annotated int type; actual URL expects boolean text."}

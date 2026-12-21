@@ -3,6 +3,7 @@ import logging
 import math
 import re
 import urllib.parse
+from datetime import date
 from typing import Any, Literal
 
 import httpx
@@ -10,6 +11,7 @@ from bs4 import BeautifulSoup
 from pydantic import BaseModel
 
 from izmir_open_data.core.csv_utils import parse_csv_records
+from izmir_open_data.core.dates import normalize_date
 from izmir_open_data.core.exceptions import APIError, ParsingError
 from izmir_open_data.core.retry import execute_with_retry, parse_retry_after
 from izmir_open_data.core.security import create_safe_transport, validate_eshot_hat_no
@@ -44,6 +46,36 @@ class EshotHareketSaati(BaseModel):
     BISIKLETLI_DONUS: str
     GIDIS_ELEKTRIKLI_OTOBUS: str
     DONUS_ELEKTRIKLI_OTOBUS: str
+
+
+class EshotHatHareketSaati(BaseModel):
+    Tarih: str
+    HatNo: str
+    SaatNo: float
+    Saat: str
+    Tarife: str | None = None
+    Engelli: str
+    Cift_Engelli: str
+    Elektrikli: str
+    Bisikletli: str
+    Yon: str
+    AracTipiKodu: float
+    AracTipiAdi: str
+    ServisSuresi: int
+    IsyeriId: float
+    IsyeriAdi: str
+    Sezon: int
+    SezonAdi: str
+    Program: int
+    ProgramAdi: str
+
+
+class EshotHatHareketSaatleriResponse(BaseModel):
+    Kod: int
+    DataId: int | str | None = None
+    Mesaj: str | None = None
+    Data: list[EshotHatHareketSaati] | None
+    DataKayitSayisi: int
 
 
 class EshotDurakCSV(BaseModel):
@@ -104,6 +136,39 @@ class HatOtobusKonumlariResponse(BaseModel):
 
 
 class EshotEndpoint(BaseEndpoint):
+    async def get_hat_hareket_saatleri(
+        self,
+        hat_no: int,
+        yon: Literal[1, 2],
+        tarih: date | str | None = None,
+    ) -> EshotHatHareketSaatleriResponse:
+        """Get departures for a single route and direction on a given date.
+
+        When tarih is omitted, ESHOT uses the current date in Türkiye.
+        """
+        if type(hat_no) is not int or hat_no <= 0:
+            raise ValueError("hat_no must be a positive integer.")
+        if type(yon) is not int or yon not in (1, 2):
+            raise ValueError("yon must be 1 (outbound) or 2 (return).")
+        normalized_date = None
+        if tarih is not None:
+            if not isinstance(tarih, (date, str)):
+                raise ValueError("tarih must be a valid date.")
+            normalized_date = normalize_date(tarih)
+            if normalized_date is None:
+                raise ValueError("tarih must be a valid date.")
+        return await self._client.get_open_data(
+            "AcikVeriEshot/Seferler/HareketSaatleriniGetir",
+            response_model=EshotHatHareketSaatleriResponse,
+            params={
+                "hatNo": hat_no,
+                "yon": yon,
+                "tarih": date.fromisoformat(normalized_date).strftime("%d.%m.%Y")
+                if normalized_date is not None
+                else None,
+            },
+        )
+
     async def get_hatlar(self) -> list[EshotHat]:
         """
         ESHOT hatlarının listesini içeren web servisi (CSV).
