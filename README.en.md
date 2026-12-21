@@ -71,6 +71,25 @@ izmir-data datastore d87de3c1-9bc0-4a8c-842a-90cd2a30d03a \
 
 To try it without installing: `uvx --from izmir-open-data-py izmir-data get nobetcieczaneler`
 
+Search the catalogue, inspect a dataset's resources and filter its records:
+
+![izmir-data searching for "tuvalet", listing the akilli-tuvaletler dataset's resources and showing Datastore records filtered to the Konak district.](docs/demo/discover.gif)
+
+<details>
+<summary>More terminal examples</summary>
+
+A resource's fields and its record distribution by district:
+
+![izmir-data stats showing the total record count, fields and district distribution of the smart toilets resource.](docs/demo/stats.gif)
+
+Piping NDJSON output into `jq` and Unix tools:
+
+![An izmir-data, jq, sort and uniq pipeline counting on-duty pharmacies by region and beaches by district.](docs/demo/pipeline.gif)
+
+The recordings are made with [VHS](https://github.com/charmbracelet/vhs); the `.tape` files live in [docs/demo](docs/demo). To regenerate one, run `vhs docs/demo/discover.tape` from the repository root.
+
+</details>
+
 ### From your AI assistant
 
 Add the `izmir-mcp` server to your Claude Desktop or Cursor configuration, then ask "Which pharmacies in Konak are on duty tonight?"
