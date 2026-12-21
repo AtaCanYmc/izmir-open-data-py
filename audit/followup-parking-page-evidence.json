@@ -1,0 +1,49 @@
+{
+  "url": "https://www.bizizmir.com/tr/Otoparklar/Index",
+  "retrieved_utc": "2026-12-21T00:12:11.186325+00:00",
+  "published_update": "Son güncelleme: bugün 03:04",
+  "lot_count": 4,
+  "lots": [
+    {
+      "name": "08 Vasif Cinar Yol Kenarı Otopark",
+      "latitude": "38.430783",
+      "longitude": "27.138697",
+      "occupancy_percent": "%100",
+      "badges": [
+        "DOLU",
+        "83 araç kapasite"
+      ]
+    },
+    {
+      "name": "34 Sabanci Kültür Merekezi",
+      "latitude": "38.414551",
+      "longitude": "27.122476",
+      "occupancy_percent": "%61",
+      "badges": [
+        "16 boş",
+        "41 araç kapasite"
+      ]
+    },
+    {
+      "name": "14 Plevne Bul. Yol Kenarı Otopark",
+      "latitude": "38.431993",
+      "longitude": "27.141187",
+      "occupancy_percent": "%99",
+      "badges": [
+        "1 boş",
+        "110 araç kapasite"
+      ]
+    },
+    {
+      "name": "31 Şair Eşref Bulvarı",
+      "latitude": "38.43605",
+      "longitude": "27.146689",
+      "occupancy_percent": "%98",
+      "badges": [
+        "1 boş",
+        "55 araç kapasite"
+      ]
+    }
+  ],
+  "opening_hours_present": false
+}

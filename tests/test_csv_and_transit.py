@@ -239,3 +239,54 @@ async def test_tramvay_cigili_uses_comma_delimiter():
             "MESAFE": 0,
         }
     ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("flag", "segment"),
+    [
+        (False, "false"),
+        (True, "true"),
+        (0, "false"),
+        (1, "true"),
+        ("false", "false"),
+        ("true", "true"),
+        ("False", "false"),
+        ("TRUE", "true"),
+    ],
+)
+@respx.mock
+async def test_izban_tarife_serializes_boolean_and_preserves_response(flag, segment):
+    payload = {"TamUcret": 35.5, "BinisIstasyonu": "Aliağa"}
+    route = respx.get(
+        f"https://openapi.izmir.bel.tr/api/izban/tutarhesaplama/1/15/1/{segment}"
+    ).mock(return_value=httpx.Response(200, json=payload))
+    async with IzmirClient() as client:
+        result = await client.izban.get_tarife(1, 15, 1, flag)
+    assert result == payload
+    assert route.call_count == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("flag", [2, -1, 0.0, 1.0, "", "yes", "1/false", None])
+@respx.mock
+async def test_izban_tarife_rejects_invalid_boolean_flags(flag):
+    async with IzmirClient() as client:
+        with pytest.raises(ValueError, match="htt_mi"):
+            await client.izban.get_tarife(1, 15, 1, flag)
+    assert not respx.calls
+
+
+@pytest.mark.asyncio
+@pytest.mark.filterwarnings("error::DeprecationWarning")
+@pytest.mark.parametrize(
+    "payload", [[], [{"HareketSaati": "09:30", "VarisSaati": "10:15"}]]
+)
+@respx.mock
+async def test_izban_timetable_uses_documented_route(payload):
+    route = respx.get("https://openapi.izmir.bel.tr/api/izban/sefersaatleri/1/15").mock(
+        return_value=httpx.Response(200, json=payload)
+    )
+    async with IzmirClient() as client:
+        assert await client.izban.get_hareket_saatleri(1, 15) == payload
+    assert route.call_count == 1

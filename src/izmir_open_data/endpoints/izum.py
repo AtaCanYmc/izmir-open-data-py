@@ -78,9 +78,11 @@ class IzumEndpoint(BaseEndpoint):
             params["sort"] = sort
         return await self._client.get_ckan("datastore_search", params=params)
 
-    async def get_otoparklar(self) -> list[dict[str, Any]]:
-        """Get İZUM live parking occupancy and location data."""
-        return await self._client.get("ibb/izum/otoparklar")
+    async def get_otoparklar(
+        self, *, timeout: float | None = None
+    ) -> list[dict[str, Any]]:
+        """Get İZUM live parking data. Pass timeout=120 for slow upstream responses."""
+        return await self._client.get("ibb/izum/otoparklar", timeout=timeout)
 
     async def get_kameralar(self) -> list[dict[str, Any]]:
         """Get traffic monitoring camera list via CSV."""

@@ -97,13 +97,15 @@ class OtoparkUcreti(BaseModel):
 
 
 class OtoparkEndpoint(BaseEndpoint):
-    async def get_list(self) -> list[OtoparkBilgisi]:
+    async def get_list(self, *, timeout: float | None = None) -> list[OtoparkBilgisi]:
         """
         Otoparkların konumu, dolu-boş adetleri, çalışma saatleri bilgilerini içeren web servisi.
 
+        The live service can take over 90 seconds; pass timeout=120 if needed.
+
         Kaynak: https://acikveri.bizizmir.com/dataset/otopark-doluluk-ve-lokasyon-bilgileri
         """
-        response = await self._client.get("ibb/izum/otoparklar")
+        response = await self._client.get("ibb/izum/otoparklar", timeout=timeout)
         return [OtoparkBilgisi.model_validate(item) for item in response]
 
     async def get_ucretler(self, limit: int = 100, offset: int = 0) -> Any:

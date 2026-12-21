@@ -51,7 +51,11 @@ class IzbanDurakMesafesi(BaseModel):
 
 class IzbanEndpoint(BaseEndpoint):
     async def get_tarife(
-        self, binis_istasyonu_id: int, inis_istasyonu_id: int, aktarma: int, htt_mi: int
+        self,
+        binis_istasyonu_id: int,
+        inis_istasyonu_id: int,
+        aktarma: int,
+        htt_mi: bool | int | str,
     ) -> IzbanUcretDetay:
         """
         Banliyö fiyat tarifesi bilgisini içeren web servisi.
@@ -63,9 +67,19 @@ class IzbanEndpoint(BaseEndpoint):
             inis_istasyonu_id: İnilecek istasyonun id'si
             aktarma: Kaç kez aktarma yapıldı (0, 1 kez, 2 kez, 3 kez)
             htt_mi: Halk taşıt tarifesi saatleri içerisinde mi?
+                True/False, 0/1 veya "true"/"false" kabul edilir.
         """
+        if isinstance(htt_mi, bool):
+            flag = htt_mi
+        elif isinstance(htt_mi, int) and htt_mi in (0, 1):
+            flag = bool(htt_mi)
+        elif isinstance(htt_mi, str) and htt_mi.lower() in ("false", "true"):
+            flag = htt_mi.lower() == "true"
+        else:
+            raise ValueError("htt_mi must be a boolean, 0/1, or 'true'/'false'.")
+
         return await self._client.get(
-            f"izban/tutarhesaplama/{binis_istasyonu_id}/{inis_istasyonu_id}/{aktarma}/{htt_mi}"
+            f"izban/tutarhesaplama/{binis_istasyonu_id}/{inis_istasyonu_id}/{aktarma}/{str(flag).lower()}"
         )
 
     async def get_istasyon_list(self) -> Any:
@@ -88,15 +102,8 @@ class IzbanEndpoint(BaseEndpoint):
             kalkis_istasyon_id: Kalkış istasyonu ID'si
             varis_istasyon_id: Varış istasyonu ID'si
         """
-        import warnings
-
-        warnings.warn(
-            "Bu endpoint (hareketsaatleri) API tarafında 404 Not Found dönmektedir ve deprecated kabul edilmektedir.",
-            DeprecationWarning,
-            stacklevel=2,
-        )
         return await self._client.get(
-            f"sefersaatleri/{kalkis_istasyon_id}/{varis_istasyon_id}"
+            f"izban/sefersaatleri/{kalkis_istasyon_id}/{varis_istasyon_id}"
         )
 
     async def get_durak_mesafeleri(self) -> list[IzbanDurakMesafesi]:

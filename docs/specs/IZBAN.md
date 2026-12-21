@@ -109,7 +109,9 @@ Dizi olarak `IzbanSeferSaati` nesneleri döner:
 | `BinisIstasyonuId` | `number` | Zorunlu | Binilecek istasyon ID'si |
 | `InisIstasyonuId` | `number` | Zorunlu | İnilecek istasyon ID'si |
 | `Aktarma` | `number` | Zorunlu | Yapılan aktarma sayısı (`0`, `1`, `2`, `3`) |
-| `httMi` | `boolean` veya `number` | Zorunlu | Halk Taşıt saatleri (05:00-07:00 / 19:00-20:00) içinde mi (`true`/`false` veya `1`/`0`) |
+| `httMi` | `boolean` | Zorunlu | Halk Taşıt saatleri içinde mi (`true`/`false`) |
+
+Python SDK, `htt_mi` için boolean değerlerinin yanı sıra eski `0`/`1` değerlerini ve boolean metinlerini kabul eder. URL yolunda her zaman küçük harfli `true` veya `false` kullanılır.
 
 ### Yanıt Modeli (Response)
 Tekil `IzbanTarife` nesnesi döner:

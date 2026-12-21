@@ -99,3 +99,32 @@ async def test_tuvalet_endpoint():
     moduler = await client.tuvalet.get_moduler_tuvaletler()
     assert len(moduler["records"]) == 1
     await client.close()
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_parking_timeout_override_preserves_raw_and_typed_returns():
+    parking = {
+        "ufid": "101",
+        "name": "Alsancak",
+        "occupancy": {"total": {"free": 4, "occupied": 10}},
+    }
+    route = respx.get("https://openapi.izmir.bel.tr/api/ibb/izum/otoparklar").mock(
+        return_value=Response(200, json=[parking])
+    )
+    async with IzmirClient(timeout=30) as client:
+        raw = await client.izum.get_otoparklar(timeout=120)
+        typed = await client.otopark.get_list(timeout=90)
+        await client.izum.get_otoparklar()
+        await client.otopark.get_list()
+        assert client.default_timeout == 30
+
+    assert raw == [parking]
+    assert typed[0].name == "Alsancak"
+    assert typed[0].occupancy.total.free == 4
+    assert [call.request.extensions["timeout"]["read"] for call in route.calls] == [
+        120,
+        90,
+        30,
+        30,
+    ]

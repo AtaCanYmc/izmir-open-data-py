@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.11.5"
 resolution-markers = [
     "python_full_version >= '3.15' and sys_platform == 'win32'",
@@ -682,11 +682,12 @@ wheels = [
 
 [[package]]
 name = "izmir-open-data-py"
-version = "0.3.1"
+version = "0.4.1"
 source = { editable = "." }
 dependencies = [
     { name = "beautifulsoup4" },
     { name = "fastmcp" },
+    { name = "httpcore" },
     { name = "httpx" },
     { name = "pydantic" },
     { name = "rich" },
@@ -716,7 +717,8 @@ dev = [
 requires-dist = [
     { name = "beautifulsoup4", specifier = ">=4.12.0" },
     { name = "fastmcp", specifier = ">=4.2.0" },
-    { name = "httpx", specifier = ">=0.27.0" },
+    { name = "httpcore", specifier = ">=1.0.0,<2.0.0" },
+    { name = "httpx", specifier = ">=0.27.0,<1.0.0" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.10.0" },
     { name = "pandas", marker = "extra == 'data'", specifier = ">=2.0.0" },
     { name = "pandas", marker = "extra == 'dev'", specifier = ">=2.0.0" },
