@@ -25,9 +25,13 @@ jobs:
   publish-pypi:
     needs: release-please
     if: ${{ needs.release-please.outputs.releases_created == 'true' }}
-    uses: ./.github/workflows/publish.yml
-    with:
-      ref: ${{ needs.release-please.outputs.tag_name }}
+    runs-on: ubuntu-latest
     permissions:
-      id-token: write
+      actions: write
       contents: read
+    steps:
+      - name: Dispatch PyPI publishing workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.release-please.outputs.tag_name }}
+        run: gh workflow run publish.yml --ref main -f "ref=${RELEASE_TAG}"
