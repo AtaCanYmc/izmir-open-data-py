@@ -71,6 +71,25 @@ izmir-data datastore d87de3c1-9bc0-4a8c-842a-90cd2a30d03a \
 
 Kurmadan denemek için: `uvx --from izmir-open-data-py izmir-data get nobetcieczaneler`
 
+Katalogda arama, kaynağı inceleme ve kayıtları filtreleme:
+
+![izmir-data ile "tuvalet" araması, akilli-tuvaletler veri setinin kaynak listesi ve Konak ilçesine filtrelenmiş Datastore kayıtları.](docs/demo/discover.gif)
+
+<details>
+<summary>Daha fazla terminal örneği</summary>
+
+Bir kaynağın alanları ve ilçelere göre kayıt dağılımı:
+
+![izmir-data stats komutunun akıllı tuvaletler kaynağı için toplam kayıt sayısını, alanları ve ilçe dağılımını göstermesi.](docs/demo/stats.gif)
+
+NDJSON çıktısını `jq` ve Unix araçlarına aktarma:
+
+![Nöbetçi eczanelerin bölgelere, plajların ilçelere göre sayıldığı izmir-data, jq, sort ve uniq boru hattı.](docs/demo/pipeline.gif)
+
+Kayıtlar [VHS](https://github.com/charmbracelet/vhs) ile üretilir; `.tape` dosyaları [docs/demo](docs/demo) altındadır. Yeniden üretmek için depo kökünden `vhs docs/demo/discover.tape` çalıştırın.
+
+</details>
+
 ### Yapay zeka aracınızdan
 
 `izmir-mcp` sunucusunu Claude Desktop veya Cursor yapılandırmanıza ekleyin, ardından "Konak'ta bu gece hangi eczaneler nöbetçi?" diye sorun.
