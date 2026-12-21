@@ -29,7 +29,9 @@ The published [CKAN resource](https://acikveri.bizizmir.com/dataset/otopark-dolu
 
 ```python
 async with IzmirClient(timeout=120) as client:
-    response = await client.fetch_raw("https://openapi.izmir.bel.tr/api/ibb/izum/otoparklar/")
+    response = await client.fetch_raw(
+        "https://openapi.izmir.bel.tr/api/ibb/izum/otoparklar/"
+    )
     response.raise_for_status()
     data = response.json()
 ```
